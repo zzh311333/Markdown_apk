@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>墨笺 · Markdown 编辑器</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="app.css">
+  <script src="vendor/marked.umd.js" defer></script>
+  <script src="vendor/purify.min.js" defer></script>
+  <script src="diagrams.js" defer></script>
+  <script src="notes.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">墨</span>
+      <div><strong>墨笺</strong><span>Markdown 编辑器</span></div>
+    </div>
+    <div class="file-actions">
+      <button type="button" id="open-notes" aria-haspopup="dialog" disabled><span class="icon notebook" aria-hidden="true"></span>笔记</button>
+      <button type="button" id="export-file" class="primary" disabled><span class="icon download" aria-hidden="true">↓</span>导出 <span class="extension">.md</span></button>
+    </div>
+  </header>
+
+  <main class="workspace" aria-label="Markdown 写作区">
+    <div class="workspace-bar">
+      <div class="document">
+        <span class="icon file" aria-hidden="true"></span>
+        <input id="filename" aria-label="笔记名" maxlength="90" autocomplete="off" spellcheck="false" placeholder="笔记名" disabled>
+      </div>
+      <div class="view-switch" role="group" aria-label="工作区布局">
+        <button type="button" data-view="edit">编辑</button>
+        <button type="button" data-view="split"><span class="icon split" aria-hidden="true"></span>分屏</button>
+        <button type="button" data-view="preview">预览</button>
+      </div>
+      <div class="workspace-actions">
+        <button type="button" id="appearance" title="外观设置"><span class="type-icon" aria-hidden="true">Aa</span><span class="action-label">外观</span></button>
+        <button type="button" id="help" title="Markdown 教程"><span class="icon help" aria-hidden="true">?</span><span class="action-label">教程</span></button>
+      </div>
+    </div>
+
+    <div class="panes" id="panes" data-view="split">
+      <section class="pane editor" id="editor-pane" aria-labelledby="editor-label">
+        <header class="pane-bar">
+          <h1 id="editor-label">编辑区</h1>
+          <div class="pane-tools">
+            <div class="format" role="group" aria-label="插入 Markdown 格式">
+              <button type="button" data-format="heading" aria-label="插入标题" title="标题">H</button>
+              <button type="button" data-format="bold" aria-label="粗体" title="粗体"><b>B</b></button>
+              <button type="button" data-format="italic" aria-label="斜体" title="斜体"><em>I</em></button>
+              <button type="button" data-format="quote" aria-label="引用" title="引用">❝</button>
+              <button type="button" data-format="task" aria-label="任务列表" title="任务列表">☑</button>
+              <button type="button" data-format="code" aria-label="行内代码" title="行内代码"><code>&lt;/&gt;</code></button>
+            </div>
+            <button type="button" id="insert-block" class="insert-block" aria-label="插入表格或图表" title="插入表格或图表"><span aria-hidden="true">＋</span><span class="insert-label">插入</span></button>
+          </div>
+        </header>
+        <div class="editor-body">
+          <textarea id="source" aria-labelledby="editor-label" placeholder="在这里写下你的想法…" autocapitalize="off" autocomplete="off" spellcheck="false" wrap="soft" disabled></textarea>
+        </div>
+      </section>
+
+      <div id="divider" class="divider" role="separator" tabindex="0" aria-label="调整分栏大小"
+           aria-orientation="vertical" aria-controls="editor-pane" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50"
+           title="按住拖动可调整分栏大小"></div>
+
+      <section class="pane preview" aria-labelledby="preview-label">
+        <header class="pane-bar">
+          <h2 id="preview-label">预览区</h2>
+          <span class="live"><i aria-hidden="true"></i>实时渲染</span>
+        </header>
+        <div class="preview-body" tabindex="0" aria-label="渲染结果">
+          <article class="markdown" id="render"></article>
+        </div>
+      </section>
+    </div>
+
+    <footer class="status">
+      <span id="save-status"><i aria-hidden="true"></i><span>正在载入笔记…</span></span>
+      <span id="counts"></span>
+    </footer>
+  </main>
+
+  <dialog id="notes-dialog" class="notes-dialog" aria-labelledby="notes-title">
+    <header class="dialog-bar">
+      <h2 id="notes-title">我的笔记</h2>
+      <form method="dialog"><button aria-label="关闭笔记列表" class="close" autofocus>×</button></form>
+    </header>
+    <div class="notes-tools">
+      <input type="search" id="notes-search" aria-label="搜索笔记" placeholder="搜索标题或正文" autocomplete="off">
+      <button type="button" id="new-note" class="note-primary"><span aria-hidden="true">＋</span>新建</button>
+    </div>
+    <div id="notes-list" class="notes-list" aria-label="本机笔记"></div>
+    <p class="notes-feedback" id="notes-feedback" role="status" hidden></p>
+    <footer class="notes-footer">
+      <button type="button" id="import-file"><span class="icon folder" aria-hidden="true"></span>导入 .md</button>
+    </footer>
+  </dialog>
+
+  <dialog id="rename-dialog" aria-labelledby="rename-title">
+    <header class="dialog-bar">
+      <h2 id="rename-title">重命名笔记</h2>
+      <form method="dialog"><button aria-label="取消重命名" class="close">×</button></form>
+    </header>
+    <form class="rename-form" id="rename-form">
+      <label for="rename-input">笔记名</label>
+      <input id="rename-input" required maxlength="90" autocomplete="off" spellcheck="false">
+      <button class="note-primary" type="submit">保存名称</button>
+      <p class="note-form-error" id="rename-error" role="status" hidden></p>
+    </form>
+  </dialog>
+
+  <dialog id="appearance-dialog" aria-labelledby="appearance-title">
+    <header class="dialog-bar">
+      <h2 id="appearance-title">外观</h2>
+      <form method="dialog"><button aria-label="关闭外观设置" class="close">×</button></form>
+    </header>
+    <div class="settings">
+      <fieldset>
+        <legend>明暗模式</legend>
+        <div class="choices">
+          <label><input type="radio" name="mode" value="light"><span>白天</span></label>
+          <label><input type="radio" name="mode" value="dark"><span>夜晚</span></label>
+          <label><input type="radio" name="mode" value="system"><span>跟随系统</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>主题配色</legend>
+        <div class="choices palettes">
+          <label><input type="radio" name="palette" value="ink"><span><i class="swatch ink"></i>朱砂</span></label>
+          <label><input type="radio" name="palette" value="pine"><span><i class="swatch pine"></i>松绿</span></label>
+          <label><input type="radio" name="palette" value="sea"><span><i class="swatch sea"></i>雾蓝</span></label>
+          <label><input type="radio" name="palette" value="clay"><span><i class="swatch clay"></i>陶棕</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>预览排版</legend>
+        <div class="choices">
+          <label><input type="radio" name="layout" value="editorial"><span>报刊</span></label>
+          <label><input type="radio" name="layout" value="modern"><span>现代</span></label>
+          <label><input type="radio" name="layout" value="academic"><span>学术</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>预览字体</legend>
+        <div class="choices">
+          <label><input type="radio" name="font" value="serif"><span class="font-serif">宋体</span></label>
+          <label><input type="radio" name="font" value="sans"><span>黑体</span></label>
+          <label><input type="radio" name="font" value="mono"><span class="font-mono">等宽</span></label>
+        </div>
+      </fieldset>
+      <label class="size-label" for="size">预览字号 <output id="size-value" for="size"></output></label>
+      <input id="size" type="range" min="14" max="25" step="1">
+    </div>
+  </dialog>
+
+  <dialog id="insert-dialog" aria-labelledby="insert-title">
+    <header class="dialog-bar">
+      <h2 id="insert-title">插入表格或图表</h2>
+      <form method="dialog"><button aria-label="关闭插入选项" class="close">×</button></form>
+    </header>
+    <div class="insert-options">
+      <button type="button" data-snippet="table">Markdown 表格</button>
+      <button type="button" data-snippet="flowchart">Mermaid 流程图</button>
+      <button type="button" data-snippet="sequence">Mermaid 时序图</button>
+    </div>
+  </dialog>
+
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <header class="dialog-bar">
+      <h2 id="help-title">Markdown 教程</h2>
+      <form method="dialog"><button aria-label="关闭 Markdown 教程" class="close">×</button></form>
+    </header>
+    <div class="guide">
+      <p>把左栏的写法输入编辑区，右栏会显示排版。点击「插入示例」可以直接试用。</p>
+      <div class="guide-rows" id="guide-rows"></div>
+    </div>
+  </dialog>
+
+  <input type="file" id="file-input" hidden>
+  <div class="notice" id="notice" role="status" hidden></div>
+</body>
+</html>

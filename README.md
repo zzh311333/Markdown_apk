@@ -1,2 +1,39 @@
-# Markdown_apk
-安卓系统里的md编辑软件
+# 墨笺
+
+墨笺是为安卓平板设计的离线 Markdown 编辑器。默认启动为分屏布局，宽屏左右并排，窄屏上下排列。按住中间的手柄可调整两侧大小，比例会自动记住。也可以切换成专注编辑或全屏预览。
+
+## 安装和使用
+
+[从 GitHub Releases 下载墨笺 1.2.0](https://github.com/zzh311333/Markdown_apk/releases/tag/v1.2.0)
+
+将 `build/Mojian-1.2.0.apk` 传到 Android 10 或更新版本的设备，在系统文件管理器里打开安装。同一签名的旧版本可直接覆盖安装，原来的草稿会出现在「我的笔记」里。首次安装会显示一篇带表格和流程图的示例。应用使用 Android System WebView 渲染界面。
+
+- 从顶部的「笔记」进入本机笔记库。可以离线新建、切换、按标题和正文搜索、重命名或删除笔记，编辑内容会自动保存。
+- 在编辑区输入即可实时预览标题、列表、任务、链接、表格和代码。选中文字后，可用编辑区上方的按钮添加格式。
+- 从「外观」选择报刊、现代或学术排版，可搭配朱砂、松绿、雾蓝、陶棕配色。白天、夜晚、跟随系统以及预览字体和字号可以独立调整。
+- 从编辑区上方的「插入」添加 Markdown 表格、Mermaid 流程图或时序图。已有 Mermaid 内容可以直接粘贴到标有 `mermaid` 的代码块中。
+- 从「教程」查看常用语法，也可以把示例插到当前光标位置。
+- 点「导出 .md」把当前笔记保存成独立文件。如果需要打开已有文件，从笔记库底部点「导入 .md」，它会读取最多 2 MB 的 UTF-8 文本并存成一篇新笔记。
+
+Markdown、Mermaid 渲染和字体均随 APK 提供。预览中的网页图片会显示为占位文字，内嵌的 PNG、JPEG、GIF 和 WebP 可以显示。清除应用数据或卸载会移除本机笔记。
+
+````markdown
+```mermaid
+flowchart LR
+  A[记录灵感] --> B[写下初稿] --> C[整理成文]
+```
+````
+
+## Windows 构建
+
+使用 JDK 17 或更新版本、Android SDK Platform 35 和 Build Tools 35.0.0。在 PowerShell 运行下面的命令。
+
+```powershell
+.\build-apk.ps1 -SdkRoot 'C:\Android\Sdk' -JavaRoot 'C:\Java\jdk-21'
+```
+
+可通过环境变量 `ANDROID_HOME` 和 `JAVA_HOME` 指定工具位置。构建脚本会使用项目本地签名密钥生成 APK。后续覆盖安装需要使用同一签名密钥。
+
+界面冒烟测试使用 Node.js、Playwright 和 Chrome。安装 Playwright 后运行 `node tests/editor-smoke.cjs`，或用 `PLAYWRIGHT_MODULE` 指向已安装的 Playwright。测试截图保存在 `build/`。
+
+应用内置 Marked 15.0.12、DOMPurify 3.5.1、Mermaid 12.4.1 和 Noto Serif SC，许可证位于 `app/src/main/assets/vendor`。

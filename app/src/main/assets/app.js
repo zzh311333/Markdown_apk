@@ -1,0 +1,492 @@
+"use strict";
+
+const source = document.querySelector("#source");
+const preview = document.querySelector("#render");
+const filename = document.querySelector("#filename");
+const panes = document.querySelector("#panes");
+const divider = document.querySelector("#divider");
+const narrowLayout = window.matchMedia("(max-width: 560px)");
+const saveStatus = document.querySelector("#save-status");
+const notice = document.querySelector("#notice");
+const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+const android = window.MojianAndroid;
+const maxBytes = 2 * 1024 * 1024;
+const draftKey = "mojian.draft.v1";
+const appearanceKey = "mojian.appearance.v1";
+const snippets = {
+  table: "| 项目 | 状态 |\n| --- | --- |\n| 写作 | 进行中 |",
+  flowchart: "```mermaid\nflowchart LR\n  A[记录灵感] --> B[写下初稿] --> C[整理成文]\n```",
+  sequence: "```mermaid\nsequenceDiagram\n  作者->>编辑: 发送初稿\n  编辑-->>作者: 返回意见\n```"
+};
+const sample = [
+  "# 把想法写成一页",
+  "",
+  "在左侧写下 Markdown，右侧会实时排版。",
+  "用表格整理任务，用流程图梳理思路。",
+  "",
+  "## 本周计划",
+  "",
+  "| 事项 | 状态 |",
+  "| --- | --- |",
+  "| 收集写作素材 | 已完成 |",
+  "| 写出第一版 | 进行中 |",
+  "",
+  "## 写作流程",
+  "",
+  snippets.flowchart,
+  "",
+  "> 不记得语法时，可以从「教程」插入示例。"
+].join("\n");
+const draft = readLocal(draftKey);
+const savedAppearance = readLocal(appearanceKey);
+const preferences = {
+  mode: validChoice(savedAppearance.mode, ["system", "light", "dark"], "system"),
+  palette: validChoice(savedAppearance.palette, ["ink", "pine", "sea", "clay"], "ink"),
+  layout: validChoice(savedAppearance.layout, ["editorial", "modern", "academic"], "editorial"),
+  font: validChoice(savedAppearance.font, ["serif", "sans", "mono"], "serif"),
+  size: Number.isInteger(savedAppearance.size) && savedAppearance.size >= 14 && savedAppearance.size <= 25
+    ? savedAppearance.size : 18,
+  view: validChoice(savedAppearance.view, ["edit", "split", "preview"], "split"),
+  splitWidth: validSplit(savedAppearance.splitWidth),
+  splitHeight: validSplit(savedAppearance.splitHeight)
+};
+
+const parser = new marked.Marked({gfm: true});
+parser.use({
+  renderer: {
+    html(token) {
+      const text = document.createElement("span");
+      text.textContent = token.text;
+      return text.innerHTML;
+    }
+  }
+});
+const sanitizeOptions = {
+  ALLOWED_TAGS: [
+    "a", "blockquote", "br", "code", "del", "em", "h1", "h2", "h3", "h4", "h5", "h6",
+    "hr", "img", "input", "li", "ol", "p", "pre", "strong", "table", "tbody", "td", "th",
+    "thead", "tr", "ul"
+  ],
+  ALLOWED_ATTR: ["align", "alt", "checked", "class", "disabled", "href", "src", "start", "title", "type"],
+  ALLOW_DATA_ATTR: false,
+  RETURN_DOM_FRAGMENT: true
+};
+
+let renderTimer;
+let noticeTimer;
+let splitDrag;
+const noteLibrary = createNoteLibrary({
+  onSelect: showNote,
+  onCreate: () => {
+    if (preferences.view === "preview") changeAppearance("view", "split");
+    source.focus();
+  },
+  onRename: name => { filename.value = name; },
+  onStatus: setSaveStatus,
+  notify: message
+});
+
+function readLocal(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocal(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function validChoice(value, options, fallback) {
+  return options.includes(value) ? value : fallback;
+}
+
+function setSaveStatus(status, error = false) {
+  saveStatus.toggleAttribute("data-error", error);
+  saveStatus.lastElementChild.textContent = status;
+}
+
+function saveCurrentNote() {
+  noteLibrary.save(filename.value, source.value);
+}
+
+function showNote(note, editable = true) {
+  clearTimeout(renderTimer);
+  source.disabled = !note;
+  source.readOnly = !editable;
+  filename.disabled = !note || !editable;
+  source.placeholder = note ? "在这里写下你的想法…" : "从「笔记」新建一篇…";
+  source.value = note ? note.text : "";
+  source.setSelectionRange(0, 0);
+  source.scrollTop = 0;
+  filename.value = note ? note.name : "";
+  document.querySelector("#export-file").disabled = !note;
+  for (const button of document.querySelectorAll("#insert-block, [data-format]")) {
+    button.disabled = !note || !editable;
+  }
+  preview.parentElement.scrollTop = 0;
+  render();
+}
+
+function message(text) {
+  if (document.querySelector("#notes-dialog").open) {
+    const feedback = document.querySelector("#notes-feedback");
+    feedback.textContent = text;
+    feedback.hidden = false;
+    return;
+  }
+  clearTimeout(noticeTimer);
+  notice.textContent = text;
+  notice.hidden = false;
+  noticeTimer = setTimeout(() => { notice.hidden = true; }, 3200);
+}
+
+function render() {
+  const text = source.value;
+  const scrollArea = preview.parentElement;
+  const scrollTop = scrollArea.scrollTop;
+  if (text.trim()) {
+    try {
+      const fragment = DOMPurify.sanitize(parser.parse(text), sanitizeOptions);
+      for (const checkbox of fragment.querySelectorAll('li > input[type="checkbox"]')) {
+        const item = checkbox.parentElement;
+        item.classList.add("task-list-item");
+        if (item.parentElement.tagName === "UL") item.parentElement.classList.add("task-list");
+      }
+      for (const table of fragment.querySelectorAll("table")) {
+        const scroll = document.createElement("div");
+        scroll.className = "table-scroll";
+        table.before(scroll);
+        scroll.append(table);
+      }
+      for (const image of fragment.querySelectorAll("img")) {
+        if (!/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(image.getAttribute("src") || "")) {
+          const label = document.createElement("span");
+          label.className = "empty";
+          label.textContent = "［图片 · " + (image.alt || "离线预览") + "］";
+          image.replaceWith(label);
+        }
+      }
+      preview.textContent = "";
+      preview.append(fragment);
+    } catch {
+      preview.textContent = "暂时无法渲染这段 Markdown。";
+    }
+  } else {
+    const hint = document.createElement("p");
+    hint.className = "empty";
+    hint.textContent = "文档内容会在这里显示。";
+    preview.textContent = "";
+    preview.append(hint);
+  }
+
+  renderMermaidBlocks(preview);
+  scrollArea.scrollTop = scrollTop;
+  const count = Array.from(text.replace(/\s/g, "")).length.toLocaleString("zh-CN");
+  const lines = text ? text.split("\n").length.toLocaleString("zh-CN") : "0";
+  document.querySelector("#counts").textContent = count + " 字符  ·  " + lines + " 行";
+}
+
+function updatePreview() {
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(render, source.value.length > 30000 ? 180 : 65);
+}
+
+function applyAppearance() {
+  const root = document.documentElement;
+  const dark = preferences.mode === "dark" || (preferences.mode === "system" && systemDark.matches);
+  const mode = dark ? "dark" : "light";
+  const recolor = root.dataset.mode && (root.dataset.mode !== mode || root.dataset.palette !== preferences.palette);
+  root.dataset.mode = mode;
+  root.dataset.palette = preferences.palette;
+  root.dataset.layout = preferences.layout;
+  root.dataset.font = preferences.font;
+  root.style.setProperty("--reading-size", preferences.size + "px");
+  panes.dataset.view = preferences.view;
+  showDivider();
+  for (const button of document.querySelectorAll("button[data-view]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.view === preferences.view));
+  }
+  for (const input of document.querySelectorAll(".choices input")) {
+    input.checked = preferences[input.name] === input.value;
+  }
+  document.querySelector("#size").value = preferences.size;
+  document.querySelector("#size-value").textContent = preferences.size + " px";
+
+  if (android) {
+    const background = getComputedStyle(root).getPropertyValue("--chrome").trim();
+    android.setChrome(background, true);
+  }
+  if (recolor) render();
+}
+
+function changeAppearance(key, value) {
+  preferences[key] = value;
+  applyAppearance();
+  saveAppearance();
+}
+
+function saveAppearance() {
+  if (!writeLocal(appearanceKey, preferences)) message("无法保存外观设置");
+}
+
+function validSplit(value) {
+  return Number.isFinite(value) ? Math.min(75, Math.max(25, Math.round(value))) : 50;
+}
+
+function showDivider() {
+  const stacked = narrowLayout.matches;
+  const value = stacked ? preferences.splitHeight : preferences.splitWidth;
+  panes.style.setProperty("--split", value + "%");
+  divider.setAttribute("aria-orientation", stacked ? "horizontal" : "vertical");
+  divider.setAttribute("aria-valuenow", value);
+  divider.setAttribute("aria-valuetext", "编辑区 " + value + "%");
+}
+
+divider.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  event.preventDefault();
+  const stacked = narrowLayout.matches;
+  const bounds = panes.getBoundingClientRect();
+  const key = stacked ? "splitHeight" : "splitWidth";
+  splitDrag = {
+    id: event.pointerId, key, ratio: preferences[key],
+    from: stacked ? event.clientY : event.clientX,
+    length: stacked ? bounds.height : bounds.width,
+    stacked
+  };
+  divider.setPointerCapture(event.pointerId);
+  divider.toggleAttribute("data-dragging", true);
+});
+
+divider.addEventListener("pointermove", event => {
+  if (!splitDrag || event.pointerId !== splitDrag.id) return;
+  const point = splitDrag.stacked ? event.clientY : event.clientX;
+  preferences[splitDrag.key] = validSplit(splitDrag.ratio + (point - splitDrag.from) * 100 / splitDrag.length);
+  showDivider();
+});
+
+divider.addEventListener("lostpointercapture", () => {
+  if (!splitDrag) return;
+  splitDrag = null;
+  divider.toggleAttribute("data-dragging", false);
+  saveAppearance();
+});
+
+divider.addEventListener("keydown", event => {
+  const stacked = narrowLayout.matches;
+  const key = stacked ? "splitHeight" : "splitWidth";
+  const back = stacked ? "ArrowUp" : "ArrowLeft";
+  const forward = stacked ? "ArrowDown" : "ArrowRight";
+  const step = event.shiftKey ? 10 : 5;
+  let value = preferences[key];
+  if (event.key === back) value -= step;
+  else if (event.key === forward) value += step;
+  else if (event.key === "Home") value = 25;
+  else if (event.key === "End") value = 75;
+  else return;
+  event.preventDefault();
+  preferences[key] = validSplit(value);
+  showDivider();
+  saveAppearance();
+});
+
+if (narrowLayout.addEventListener) narrowLayout.addEventListener("change", showDivider);
+else narrowLayout.addListener(showDivider);
+
+function replaceSelection(start, end, text, selectionStart, selectionEnd) {
+  source.focus();
+  source.setSelectionRange(start, end);
+  if (!document.execCommand("insertText", false, text)) {
+    source.setRangeText(text, start, end);
+    source.dispatchEvent(new Event("input"));
+  }
+  source.setSelectionRange(selectionStart, selectionEnd);
+}
+
+function insertFormat(format) {
+  const start = source.selectionStart;
+  const end = source.selectionEnd;
+  const selected = source.value.slice(start, end);
+  const inline = {bold: ["**", "粗体"], italic: ["*", "斜体"], code: ["`", "代码"]};
+  if (inline[format]) {
+    const [mark, example] = inline[format];
+    const inner = selected || example;
+    replaceSelection(start, end, mark + inner + mark, start + mark.length, start + mark.length + inner.length);
+    return;
+  }
+
+  const blocks = {heading: ["## ", "标题"], quote: ["> ", "引用内容"], task: ["- [ ] ", "待办事项"]};
+  const [mark, example] = blocks[format];
+  const lineStart = start === 0 ? 0 : source.value.lastIndexOf("\n", start - 1) + 1;
+  const lines = source.value.slice(lineStart, end);
+  const formatted = (lines || example).split("\n").map(line => mark + line).join("\n");
+  const selectFrom = lines ? lineStart : lineStart + mark.length;
+  replaceSelection(lineStart, end, formatted, selectFrom, lineStart + formatted.length);
+}
+
+const examples = [
+  ["标题", "# 一级标题\n## 二级标题"],
+  ["强调", "**粗体**、*斜体*、~~删除线~~"],
+  ["引用", "> 这是一段引用。"],
+  ["列表", "- 第一项\n- 第二项"],
+  ["任务", "- [ ] 待办事项\n- [x] 已完成"],
+  ["链接", "[Markdown 指南](https://commonmark.org/help/)"],
+  ["代码", "```javascript\nconsole.log('你好');\n```"],
+  ["表格", snippets.table],
+  ["Mermaid 流程图", snippets.flowchart],
+  ["Mermaid 时序图", snippets.sequence]
+];
+
+function insertSnippet(snippet) {
+  if (source.disabled || source.readOnly) {
+    message("请先打开或新建一篇笔记");
+    return;
+  }
+  if (preferences.view === "preview") changeAppearance("view", "split");
+  const start = source.selectionStart;
+  const end = source.selectionEnd;
+  const before = start > 0 && !source.value.slice(0, start).endsWith("\n\n")
+    ? (source.value[start - 1] === "\n" ? "\n" : "\n\n") : "";
+  const after = end < source.value.length ? "\n\n" : "\n";
+  const caret = start + before.length + snippet.length;
+  replaceSelection(start, end, before + snippet + after, caret, caret);
+}
+
+const help = document.querySelector("#help-dialog");
+for (const [title, snippet] of examples) {
+  const row = document.createElement("div");
+  row.className = "guide-example";
+  const label = document.createElement("strong");
+  label.textContent = title;
+  const code = document.createElement("code");
+  code.textContent = snippet;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "插入示例";
+  button.setAttribute("aria-label", "插入" + title + "示例");
+  button.addEventListener("click", () => {
+    help.close();
+    insertSnippet(snippet);
+  });
+  row.append(label, code, button);
+  document.querySelector("#guide-rows").append(row);
+}
+
+function documentName(name) {
+  const safe = name.trim().replace(/[\x00-\x1f<>:"/\\|?*]/g, "_") || "手记";
+  return /\.md$/i.test(safe) ? safe : safe + ".md";
+}
+
+function importDocument(name, text) {
+  if (text.includes("\0")) {
+    message("这不是可读取的 Markdown 文件");
+    return;
+  }
+  return noteLibrary.create(name, text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"));
+}
+
+function exportDocument() {
+  const name = documentName(filename.value);
+  if (android) {
+    android.exportDocument(name, source.value);
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([source.value], {type: "text/markdown;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.download = name;
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+const fileInput = document.querySelector("#file-input");
+document.querySelector("#import-file").addEventListener("click", () => {
+  if (android) android.openDocument();
+  else fileInput.click();
+});
+fileInput.addEventListener("change", async () => {
+  const file = fileInput.files[0];
+  fileInput.value = "";
+  if (!file) return;
+  if (file.size > maxBytes) {
+    message("文件超过 2 MB，无法打开");
+    return;
+  }
+  try {
+    const decoder = new TextDecoder("utf-8", {fatal: true});
+    importDocument(file.name, decoder.decode(await file.arrayBuffer()));
+  } catch {
+    message("无法读取文件，请确认它是 UTF-8 文本");
+  }
+});
+
+preview.addEventListener("click", event => {
+  const link = event.target.closest("a[href]");
+  if (!link) return;
+  event.preventDefault();
+  const url = link.getAttribute("href");
+  if (!/^(https?:\/\/|mailto:)/i.test(url)) return;
+  if (android) android.openLink(url);
+  else window.open(url, "_blank", "noopener,noreferrer");
+});
+document.querySelector("#export-file").addEventListener("click", exportDocument);
+document.querySelector("#appearance").addEventListener("click", () => document.querySelector("#appearance-dialog").showModal());
+document.querySelector("#help").addEventListener("click", () => help.showModal());
+const insertDialog = document.querySelector("#insert-dialog");
+document.querySelector("#insert-block").addEventListener("click", () => insertDialog.showModal());
+for (const button of insertDialog.querySelectorAll("[data-snippet]")) {
+  button.addEventListener("click", () => {
+    insertDialog.close();
+    insertSnippet(snippets[button.dataset.snippet]);
+  });
+}
+for (const button of document.querySelectorAll("button[data-view]")) {
+  button.addEventListener("click", () => changeAppearance("view", button.dataset.view));
+}
+for (const button of document.querySelectorAll("[data-format]")) {
+  button.addEventListener("mousedown", event => event.preventDefault());
+  button.addEventListener("click", () => insertFormat(button.dataset.format));
+}
+for (const input of document.querySelectorAll(".choices input")) {
+  input.addEventListener("change", () => changeAppearance(input.name, input.value));
+}
+document.querySelector("#size").addEventListener("input", event => changeAppearance("size", event.target.valueAsNumber));
+if (systemDark.addEventListener) systemDark.addEventListener("change", applyAppearance);
+else systemDark.addListener(applyAppearance);
+source.addEventListener("input", event => {
+  saveCurrentNote();
+  if (!event.isComposing) updatePreview();
+});
+source.addEventListener("compositionend", updatePreview);
+filename.addEventListener("input", saveCurrentNote);
+filename.addEventListener("blur", () => {
+  if (filename.disabled) return;
+  filename.value = noteTitle(filename.value);
+  saveCurrentNote();
+});
+filename.addEventListener("keydown", event => {
+  if (event.key === "Enter") filename.blur();
+});
+
+window.mojianOpen = importDocument;
+window.mojianNotice = message;
+window.mojianBack = () => {
+  const dialogs = document.querySelectorAll("dialog[open]");
+  const dialog = dialogs[dialogs.length - 1];
+  if (!dialog) return false;
+  dialog.close();
+  return true;
+};
+
+applyAppearance();
+noteLibrary.start({
+  name: noteTitle(typeof draft.name === "string" ? draft.name : "第一篇手记"),
+  text: typeof draft.text === "string" ? draft.text : sample
+}, draftKey);
