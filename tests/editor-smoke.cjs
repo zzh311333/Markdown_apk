@@ -69,13 +69,27 @@ async function main() {
     assert.equal(await preview.locator("h1").evaluate(element => getComputedStyle(element).textAlign), "center");
     await page.screenshot({path: path.join(output, "Mojian-night-preview.png")});
 
-    await editor.fill("# 平板笔记\n\n**粗体**和*斜体*，还有`代码`。\n\n- [ ] 复查\n\n<div>原始标记</div>");
+    await editor.fill("# 平板笔记\n\n**粗体**和*斜体*，还有`代码`。\n\n- [x] 已完成\n- [ ] 复查\n\n<div>原始标记</div>");
     await preview.getByRole("heading", {name: "平板笔记"}).waitFor();
     assert.equal(await preview.locator("strong").textContent(), "粗体");
     assert.equal(await preview.locator("em").textContent(), "斜体");
     assert.equal(await preview.locator("code").textContent(), "代码");
-    assert.equal(await preview.getByRole("checkbox").count(), 1);
+    const checkedTask = preview.getByRole("checkbox", {checked: true});
+    const uncheckedTask = preview.getByRole("checkbox", {checked: false});
+    await checkedTask.waitFor();
+    assert.equal(await checkedTask.evaluate(element => getComputedStyle(element).backgroundColor), "rgb(255, 255, 255)");
+    assert.equal(await checkedTask.evaluate(element => getComputedStyle(element, "::after").borderBottomColor), "rgb(35, 44, 55)");
+    assert.equal(await uncheckedTask.evaluate(element => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0)");
+    await preview.locator(".task-list").screenshot({path: path.join(output, "Mojian-tasks-night.png")});
     assert.match(await preview.textContent(), /<div>原始标记<\/div>/);
+
+    await page.getByRole("button", {name: "外观", exact: true}).click();
+    await page.getByText("白天", {exact: true}).click();
+    await page.getByRole("button", {name: "关闭外观设置"}).click();
+    assert.equal(await checkedTask.evaluate(element => getComputedStyle(element).backgroundColor), "rgb(38, 55, 71)");
+    assert.equal(await checkedTask.evaluate(element => getComputedStyle(element, "::after").borderBottomColor), "rgb(253, 254, 254)");
+    assert.equal(await uncheckedTask.evaluate(element => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0)");
+    await preview.locator(".task-list").screenshot({path: path.join(output, "Mojian-tasks-day.png")});
 
     await page.getByRole("button", {name: "外观", exact: true}).click();
     await page.getByText("夜晚", {exact: true}).click();

@@ -4,9 +4,9 @@
 
 ## 安装和使用
 
-[从 GitHub Releases 下载墨笺 1.2.0](https://github.com/zzh311333/Markdown_apk/releases/tag/v1.2.0)
+[从 GitHub Releases 下载墨笺 1.2.1](https://github.com/zzh311333/Markdown_apk/releases/tag/v1.2.1)
 
-将 `build/Mojian-1.2.0.apk` 传到 Android 10 或更新版本的设备，在系统文件管理器里打开安装。同一签名的旧版本可直接覆盖安装，原来的草稿会出现在「我的笔记」里。首次安装会显示一篇带表格和流程图的示例。应用使用 Android System WebView 渲染界面。
+将 `build/Mojian-1.2.1.apk` 传到 Android 10 或更新版本的设备，在系统文件管理器里打开安装。同一签名的旧版本可直接覆盖安装，原来的草稿会出现在「我的笔记」里。首次安装会显示一篇带表格和流程图的示例。应用使用 Android System WebView 渲染界面。
 
 - 从顶部的「笔记」进入本机笔记库。可以离线新建、切换、按标题和正文搜索、重命名或删除笔记，编辑内容会自动保存。
 - 在编辑区输入即可实时预览标题、列表、任务、链接、表格和代码。选中文字后，可用编辑区上方的按钮添加格式。

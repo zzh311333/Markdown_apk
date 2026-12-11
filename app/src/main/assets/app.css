@@ -413,12 +413,35 @@ button:disabled { cursor: default; opacity: .55; }
 .markdown .task-list > li:not(.task-list-item) { margin-left: 1.55em; }
 .markdown .task-list-item { list-style: none; }
 .markdown input[type="checkbox"] {
-  accent-color: var(--accent);
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  color: var(--paper);
   cursor: default;
+  display: inline-grid;
   height: .78em;
   margin: 0 .5em 0 .06em;
+  place-items: center;
   vertical-align: 0;
   width: .78em;
+}
+.markdown input[type="checkbox"]:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+:root[data-mode="dark"] .markdown input[type="checkbox"]:checked {
+  background: #fff;
+  border-color: #fff;
+}
+.markdown input[type="checkbox"]:checked::after {
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  content: "";
+  height: .22em;
+  transform: translateY(-.05em) rotate(-45deg);
+  width: .4em;
 }
 .markdown blockquote {
   background: var(--tint);
