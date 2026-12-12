@@ -4,11 +4,11 @@
 
 ## 安装和使用
 
-[从 GitHub Releases 下载墨笺 1.3.0](https://github.com/zzh311333/Markdown_apk/releases/tag/v1.3.0)
+[从 GitHub Releases 下载墨笺 1.4.0](https://github.com/zzh311333/Markdown_apk/releases/tag/v1.4.0)
 
-将 `build/Mojian-1.3.0.apk` 传到 Android 10 或更新版本的设备，在系统文件管理器里打开安装。同一签名的旧版本可直接覆盖安装，保留应用数据。首次安装会显示一篇带表格和流程图的示例。应用使用 Android System WebView 渲染界面，旧版 WebView 上的 Mermaid 预览需要更新 WebView 后使用。
+将 `build/Mojian-1.4.0.apk` 传到 Android 10 或更新版本的设备，在系统文件管理器里打开安装。同一签名的旧版本可直接覆盖安装，保留应用数据。首次安装会显示一篇带表格和流程图的示例。应用使用 Android System WebView 渲染界面，旧版 WebView 上的 Mermaid 预览需要更新 WebView 后使用。
 
-- 从顶部的「笔记」进入本机笔记库。可以离线新建、切换、按标题和正文搜索、重命名或删除笔记，编辑内容会自动保存。
+- 从「笔记」进入本机笔记库。可以离线新建、切换、按标题和正文搜索、重命名或删除笔记，编辑内容会自动保存。
 - 在编辑区输入即可实时预览标题、列表、任务、链接、表格和代码。选中文字后，可用编辑区上方的按钮添加格式。
 - 从「外观」选择报刊、现代或学术排版，可搭配朱砂、松绿、雾蓝、陶棕配色。白天、夜晚、跟随系统以及预览字体和字号可以独立调整。
 - 从编辑区上方的「插入」添加 Markdown 表格、Mermaid 流程图或时序图。已有 Mermaid 内容可以直接粘贴到标有 `mermaid` 的代码块中。

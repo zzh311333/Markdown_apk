@@ -94,7 +94,7 @@ public final class MainActivity extends Activity {
         getWindow().setNavigationBarContrastEnforced(false);
         boolean systemDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
-        applyChrome(systemDark ? 0xff181514 : 0xff211d1a, true);
+        applyChrome(systemDark ? 0xff1a1918 : 0xfff7f6f3, systemDark);
 
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);

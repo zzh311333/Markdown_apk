@@ -15,47 +15,66 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">墨</span>
-      <div><strong>墨笺</strong><span>Markdown 编辑器</span></div>
+    <button type="button" id="open-notes" class="tab" aria-label="笔记" aria-haspopup="dialog" title="笔记列表" disabled>
+      <span class="tab-icon" aria-hidden="true"><svg class="svg-icon" viewBox="0 0 20 20"><rect x="3.5" y="3" width="13" height="14" rx="2"/><path d="M7 7.5h6M7 10.5h6M7 13.5h3.5"/></svg></span>
+      <span class="tab-label">笔记</span>
+    </button>
+    <div class="appbar-main">
+      <div class="document">
+        <input id="filename" aria-label="笔记名" maxlength="90" autocomplete="off" spellcheck="false" placeholder="无标题笔记" disabled>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="help" class="icon-btn" aria-label="教程" title="Markdown 教程">
+          <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M8.1 7.9a2 2 0 1 1 2.9 1.8c-.65.34-1 .76-1 1.45"/><circle cx="10" cy="14" r=".6" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button type="button" id="export-file" class="export-btn" aria-label="导出 .md" title="导出 Markdown 文件" disabled>
+          <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.75v8.75m0 0-3-3m3 3 3-3M4.25 14.5v1a1.25 1.25 0 0 0 1.25 1.25h9a1.25 1.25 0 0 0 1.25-1.25v-1"/></svg>
+          <span class="export-label">导出</span>
+        </button>
+      </div>
     </div>
-    <div class="file-actions">
-      <button type="button" id="open-notes" aria-haspopup="dialog" disabled><span class="icon notebook" aria-hidden="true"></span>笔记</button>
-      <button type="button" id="export-file" class="primary" disabled><span class="icon download" aria-hidden="true">↓</span>导出 <span class="extension">.md</span></button>
+    <div class="view-switch" role="group" aria-label="工作区布局">
+      <button type="button" data-view="edit"><span class="tab-icon" aria-hidden="true"><svg class="svg-icon" viewBox="0 0 20 20"><path d="M4.5 15.5h3l8-8a2.1 2.1 0 0 0-3-3l-8 8zM11.5 5.5l3 3"/></svg></span><span class="tab-label">编辑</span></button>
+      <button type="button" data-view="split"><span class="tab-icon" aria-hidden="true"><svg class="svg-icon" viewBox="0 0 20 20"><rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M10 3.5v13"/></svg></span><span class="tab-label">分屏</span></button>
+      <button type="button" data-view="preview"><span class="tab-icon" aria-hidden="true"><svg class="svg-icon" viewBox="0 0 20 20"><path d="M2.75 10s2.6-5 7.25-5 7.25 5 7.25 5-2.6 5-7.25 5-7.25-5-7.25-5z"/><circle cx="10" cy="10" r="2.25"/></svg></span><span class="tab-label">预览</span></button>
     </div>
+    <button type="button" id="appearance" class="tab" aria-label="外观" title="外观设置">
+      <span class="tab-icon type-icon" aria-hidden="true">Aa</span>
+      <span class="tab-label">外观</span>
+    </button>
   </header>
 
   <main class="workspace" aria-label="Markdown 写作区">
-    <div class="workspace-bar">
-      <div class="document">
-        <span class="icon file" aria-hidden="true"></span>
-        <input id="filename" aria-label="笔记名" maxlength="90" autocomplete="off" spellcheck="false" placeholder="笔记名" disabled>
-      </div>
-      <div class="view-switch" role="group" aria-label="工作区布局">
-        <button type="button" data-view="edit">编辑</button>
-        <button type="button" data-view="split"><span class="icon split" aria-hidden="true"></span>分屏</button>
-        <button type="button" data-view="preview">预览</button>
-      </div>
-      <div class="workspace-actions">
-        <button type="button" id="appearance" title="外观设置"><span class="type-icon" aria-hidden="true">Aa</span><span class="action-label">外观</span></button>
-        <button type="button" id="help" title="Markdown 教程"><span class="icon help" aria-hidden="true">?</span><span class="action-label">教程</span></button>
-      </div>
-    </div>
-
     <div class="panes" id="panes" data-view="split" data-split="side">
       <section class="pane editor" id="editor-pane" aria-labelledby="editor-label">
         <header class="pane-bar">
           <h1 id="editor-label">编辑区</h1>
           <div class="pane-tools">
             <div class="format" role="group" aria-label="插入 Markdown 格式">
-              <button type="button" data-format="heading" aria-label="插入标题" title="标题">H</button>
-              <button type="button" data-format="bold" aria-label="粗体" title="粗体"><b>B</b></button>
-              <button type="button" data-format="italic" aria-label="斜体" title="斜体"><em>I</em></button>
-              <button type="button" data-format="quote" aria-label="引用" title="引用">❝</button>
-              <button type="button" data-format="task" aria-label="任务列表" title="任务列表">☑</button>
-              <button type="button" data-format="code" aria-label="行内代码" title="行内代码"><code>&lt;/&gt;</code></button>
+              <button type="button" data-format="heading" aria-label="插入标题" title="标题">
+                <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 4.75v10.5M14.5 4.75v10.5M5.5 10h9"/></svg>
+              </button>
+              <button type="button" data-format="bold" aria-label="粗体" title="粗体">
+                <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.25 4.75h4.25a2.75 2.75 0 0 1 0 5.5H6.25zm0 5.5h5a2.75 2.75 0 0 1 0 5.5h-5z" stroke-width="1.9"/></svg>
+              </button>
+              <button type="button" data-format="italic" aria-label="斜体" title="斜体">
+                <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.75 4.75h-4M11.25 15.25h-4M10.75 4.75 9.25 15.25"/></svg>
+              </button>
+              <button type="button" data-format="quote" aria-label="引用" title="引用">
+                <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.25 6.5h4v4.25a3 3 0 0 1-3 3m6.5-7.25h4v4.25a3 3 0 0 1-3 3"/></svg>
+              </button>
+              <button type="button" data-format="task" aria-label="任务列表" title="任务列表">
+                <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.75" y="3.75" width="12.5" height="12.5" rx="2.5"/><path d="M7.25 10.2 9.15 12.1 13 8.2"/></svg>
+              </button>
+              <button type="button" data-format="code" aria-label="行内代码" title="行内代码">
+                <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m7.25 6.75-3.5 3.25 3.5 3.25M12.75 6.75l3.5 3.25-3.5 3.25M11.1 5.25 8.9 14.75"/></svg>
+              </button>
             </div>
-            <button type="button" id="insert-block" class="insert-block" aria-label="插入表格或图表" title="插入表格或图表"><span aria-hidden="true">＋</span><span class="insert-label">插入</span></button>
+            <span class="tool-sep" aria-hidden="true"></span>
+            <button type="button" id="insert-block" class="insert-block" aria-label="插入表格或图表" title="插入表格或图表">
+              <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.75v10.5M4.75 10h10.5"/></svg>
+              <span class="insert-label">插入</span>
+            </button>
           </div>
         </header>
         <div class="editor-body">
@@ -70,7 +89,6 @@
       <section class="pane preview" aria-labelledby="preview-label">
         <header class="pane-bar">
           <h2 id="preview-label">预览区</h2>
-          <span class="live"><i aria-hidden="true"></i>实时渲染</span>
         </header>
         <div class="preview-body" tabindex="0" aria-label="渲染结果">
           <article class="markdown" id="render"></article>
@@ -86,24 +104,44 @@
 
   <dialog id="notes-dialog" class="notes-dialog" aria-labelledby="notes-title">
     <header class="dialog-bar">
-      <h2 id="notes-title">我的笔记</h2>
-      <form method="dialog"><button aria-label="关闭笔记列表" class="close" autofocus>×</button></form>
+      <div class="drawer-brand">
+        <span class="brand-seal" aria-hidden="true">墨</span>
+        <h2 id="notes-title">我的笔记</h2>
+      </div>
+      <form method="dialog">
+        <button aria-label="关闭笔记列表" class="close" autofocus>
+          <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5"/></svg>
+        </button>
+      </form>
     </header>
     <div class="notes-tools">
-      <input type="search" id="notes-search" aria-label="搜索笔记" placeholder="搜索标题或正文" autocomplete="off">
-      <button type="button" id="new-note" class="note-primary"><span aria-hidden="true">＋</span>新建</button>
+      <div class="search-field">
+        <svg class="svg-icon search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.25"/><path d="m13 13 3.25 3.25"/></svg>
+        <input type="search" id="notes-search" aria-label="搜索笔记" placeholder="搜索标题或正文" autocomplete="off">
+      </div>
+      <button type="button" id="new-note" class="note-primary">
+        <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.75v10.5M4.75 10h10.5"/></svg>
+        <span>新建</span>
+      </button>
     </div>
     <div id="notes-list" class="notes-list" aria-label="本机笔记"></div>
     <p class="notes-feedback" id="notes-feedback" role="status" hidden></p>
     <footer class="notes-footer">
-      <button type="button" id="import-file"><span class="icon folder" aria-hidden="true"></span>导入 .md</button>
+      <button type="button" id="import-file">
+        <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h3.2l1.6 1.75H15a1.5 1.5 0 0 1 1.5 1.5v6.25a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg>
+        <span>导入 .md</span>
+      </button>
     </footer>
   </dialog>
 
   <dialog id="rename-dialog" aria-labelledby="rename-title">
     <header class="dialog-bar">
       <h2 id="rename-title">重命名笔记</h2>
-      <form method="dialog"><button aria-label="取消重命名" class="close">×</button></form>
+      <form method="dialog">
+        <button aria-label="取消重命名" class="close">
+          <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5"/></svg>
+        </button>
+      </form>
     </header>
     <form class="rename-form" id="rename-form">
       <label for="rename-input">笔记名</label>
@@ -116,7 +154,11 @@
   <dialog id="split-dialog" aria-labelledby="split-title">
     <header class="dialog-bar">
       <h2 id="split-title">分栏布局</h2>
-      <form method="dialog"><button aria-label="关闭分栏布局" class="close">×</button></form>
+      <form method="dialog">
+        <button aria-label="关闭分栏布局" class="close">
+          <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5"/></svg>
+        </button>
+      </form>
     </header>
     <div class="settings">
       <fieldset>
@@ -134,7 +176,11 @@
   <dialog id="appearance-dialog" aria-labelledby="appearance-title">
     <header class="dialog-bar">
       <h2 id="appearance-title">外观</h2>
-      <form method="dialog"><button aria-label="关闭外观设置" class="close">×</button></form>
+      <form method="dialog">
+        <button aria-label="关闭外观设置" class="close">
+          <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5"/></svg>
+        </button>
+      </form>
     </header>
     <div class="settings">
       <fieldset>
@@ -178,19 +224,36 @@
   <dialog id="insert-dialog" aria-labelledby="insert-title">
     <header class="dialog-bar">
       <h2 id="insert-title">插入表格或图表</h2>
-      <form method="dialog"><button aria-label="关闭插入选项" class="close">×</button></form>
+      <form method="dialog">
+        <button aria-label="关闭插入选项" class="close">
+          <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5"/></svg>
+        </button>
+      </form>
     </header>
     <div class="insert-options">
-      <button type="button" data-snippet="table">Markdown 表格</button>
-      <button type="button" data-snippet="flowchart">Mermaid 流程图</button>
-      <button type="button" data-snippet="sequence">Mermaid 时序图</button>
+      <button type="button" data-snippet="table">
+        <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.25" width="13" height="11.5" rx="1.75"/><path d="M3.5 8.5h13M8.5 8.5v7.25"/></svg>
+        <span>Markdown 表格</span>
+      </button>
+      <button type="button" data-snippet="flowchart">
+        <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.75" y="7.25" width="4.5" height="5.5" rx="1"/><rect x="12.75" y="7.25" width="4.5" height="5.5" rx="1"/><path d="M7.25 10h5.5m-1.75-1.75L12.75 10 11 11.75"/></svg>
+        <span>Mermaid 流程图</span>
+      </button>
+      <button type="button" data-snippet="sequence">
+        <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 4.25v11.5M14.5 4.25v11.5M5.5 8h9m-2-1.75L14.5 8l-2 1.75M14.5 12.25h-9m2-1.75-2 1.75 2 1.75"/></svg>
+        <span>Mermaid 时序图</span>
+      </button>
     </div>
   </dialog>
 
   <dialog id="help-dialog" aria-labelledby="help-title">
     <header class="dialog-bar">
       <h2 id="help-title">Markdown 教程</h2>
-      <form method="dialog"><button aria-label="关闭 Markdown 教程" class="close">×</button></form>
+      <form method="dialog">
+        <button aria-label="关闭 Markdown 教程" class="close">
+          <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5"/></svg>
+        </button>
+      </form>
     </header>
     <div class="guide">
       <p>把示例输入编辑区，预览区会显示排版。点击「插入示例」可以直接试用。</p>

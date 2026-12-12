@@ -234,7 +234,7 @@ function applyAppearance() {
   if (android && typeof android.setChrome === "function") {
     const background = getComputedStyle(root).getPropertyValue("--chrome").trim();
     try {
-      android.setChrome(background, true);
+      android.setChrome(background, dark);
     } catch {
       console.warn("Mojian: Android system bar styling is unavailable");
     }
@@ -358,6 +358,15 @@ divider.addEventListener("keydown", event => {
 swapPanes.addEventListener("click", () => changeAppearance("reversedSplit", !preferences.reversedSplit));
 if (narrowLayout.addEventListener) narrowLayout.addEventListener("change", showDivider);
 else narrowLayout.addListener(showDivider);
+
+let tallest = {width: 0, height: 0};
+function trackKeyboard() {
+  const width = window.innerWidth, height = window.innerHeight;
+  if (width !== tallest.width || height > tallest.height) tallest = {width, height};
+  document.documentElement.toggleAttribute("data-keyboard", narrowLayout.matches && height < tallest.height - 150);
+}
+window.addEventListener("resize", trackKeyboard);
+trackKeyboard();
 
 function replaceSelection(start, end, text, selectionStart, selectionEnd) {
   source.focus();
@@ -533,6 +542,12 @@ filename.addEventListener("blur", () => {
 filename.addEventListener("keydown", event => {
   if (event.key === "Enter") filename.blur();
 });
+
+for (const dialog of document.querySelectorAll("dialog")) {
+  dialog.addEventListener("click", event => {
+    if (event.target === dialog) dialog.close();
+  });
+}
 
 window.mojianOpen = importDocument;
 window.mojianNotice = message;

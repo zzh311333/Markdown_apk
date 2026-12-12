@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="MojianTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#181514</item>
-        <item name="android:colorAccent">#ffa18e</item>
+        <item name="android:windowBackground">#1a1918</item>
+        <item name="android:colorAccent">#e07b6b</item>
     </style>
 </resources>

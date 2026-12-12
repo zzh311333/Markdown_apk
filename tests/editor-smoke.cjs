@@ -79,7 +79,7 @@ async function main() {
     const uncheckedTask = preview.getByRole("checkbox", {checked: false});
     await checkedTask.waitFor();
     assert.equal(await checkedTask.evaluate(element => getComputedStyle(element).backgroundColor), "rgb(255, 255, 255)");
-    assert.equal(await checkedTask.evaluate(element => getComputedStyle(element, "::after").borderBottomColor), "rgb(35, 44, 55)");
+    assert.equal(await checkedTask.evaluate(element => getComputedStyle(element, "::after").borderBottomColor), "rgb(23, 29, 38)");
     assert.equal(await uncheckedTask.evaluate(element => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0)");
     await preview.locator(".task-list").screenshot({path: path.join(output, "Mojian-tasks-night.png")});
     assert.match(await preview.textContent(), /<div>原始标记<\/div>/);
@@ -87,8 +87,8 @@ async function main() {
     await page.getByRole("button", {name: "外观", exact: true}).click();
     await page.getByText("白天", {exact: true}).click();
     await page.getByRole("button", {name: "关闭外观设置"}).click();
-    assert.equal(await checkedTask.evaluate(element => getComputedStyle(element).backgroundColor), "rgb(38, 55, 71)");
-    assert.equal(await checkedTask.evaluate(element => getComputedStyle(element, "::after").borderBottomColor), "rgb(253, 254, 254)");
+    assert.equal(await checkedTask.evaluate(element => getComputedStyle(element).backgroundColor), "rgb(27, 39, 53)");
+    assert.equal(await checkedTask.evaluate(element => getComputedStyle(element, "::after").borderBottomColor), "rgb(255, 255, 255)");
     assert.equal(await uncheckedTask.evaluate(element => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0)");
     await preview.locator(".task-list").screenshot({path: path.join(output, "Mojian-tasks-day.png")});
 
@@ -159,6 +159,7 @@ async function main() {
     assert.equal(top.x, bottom.x);
     assert.equal(bottom.y, top.y + top.height + touchHandle.height);
     await narrow.getByRole("img", {name: "Mermaid 图表"}).waitFor();
+    await narrow.screenshot({path: path.join(output, "Mojian-phone.png")});
     const touch = await narrow.context().newCDPSession(narrow);
     const point = {x: touchHandle.x + touchHandle.width / 2, y: touchHandle.y + touchHandle.height / 2};
     await touch.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [point]});
@@ -245,13 +246,13 @@ async function main() {
     });
     await setup(native);
     await native.getByRole("button", {name: "笔记", exact: true}).click();
-    assert.deepEqual(await native.evaluate(() => bridgeCalls), [["chrome", "#211d1a", true]]);
+    assert.deepEqual(await native.evaluate(() => bridgeCalls), [["chrome", "#f2f2f0", false]]);
     await native.getByRole("button", {name: "导入 .md", exact: true}).click();
     await native.evaluate(() => window.mojianOpen("平板.md", "# 原生文件选择"));
     await native.locator("#render").getByRole("heading", {name: "原生文件选择"}).waitFor();
     await native.getByRole("button", {name: "导出 .md"}).click();
     assert.deepEqual(await native.evaluate(() => bridgeCalls.slice(0, 3)), [
-      ["chrome", "#211d1a", true], ["open"], ["export", "平板.md", "# 原生文件选择"]
+      ["chrome", "#f2f2f0", false], ["open"], ["export", "平板.md", "# 原生文件选择"]
     ]);
     await native.getByRole("button", {name: "教程", exact: true}).click();
     assert.equal(await native.evaluate(() => window.mojianBack()), true);
@@ -293,6 +294,7 @@ async function main() {
     const notePanel = library.getByRole("dialog", {name: "我的笔记"});
     await libraryButton.click();
     assert.equal(await notePanel.locator(".note-row").count(), 3);
+    await notePanel.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
     await library.screenshot({path: path.join(output, "Mojian-notes-preview.png")});
     const query = library.getByRole("searchbox", {name: "搜索笔记"});
     await query.fill("旧版的批注");
