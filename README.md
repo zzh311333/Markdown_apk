@@ -1,12 +1,12 @@
 # 墨笺
 
-墨笺是为安卓平板设计的离线 Markdown 编辑器。默认启动为分屏布局，宽屏左右并排，窄屏上下排列。按住中间的手柄可调整两侧大小，比例会自动记住。也可以切换成专注编辑或全屏预览。
+墨笺是为安卓手机和平板设计的离线 Markdown 编辑器。分屏默认随宽度调整，宽屏左右并排，窄屏上下排列。拖动中间的手柄可调整两侧大小，长按手柄可选择上下、左右或自动分栏，也可对调编辑和预览的位置。布局和比例会自动记住。也可以切换成专注编辑或全屏预览。
 
 ## 安装和使用
 
-[从 GitHub Releases 下载墨笺 1.2.1](https://github.com/zzh311333/Markdown_apk/releases/tag/v1.2.1)
+[从 GitHub Releases 下载墨笺 1.3.0](https://github.com/zzh311333/Markdown_apk/releases/tag/v1.3.0)
 
-将 `build/Mojian-1.2.1.apk` 传到 Android 10 或更新版本的设备，在系统文件管理器里打开安装。同一签名的旧版本可直接覆盖安装，原来的草稿会出现在「我的笔记」里。首次安装会显示一篇带表格和流程图的示例。应用使用 Android System WebView 渲染界面。
+将 `build/Mojian-1.3.0.apk` 传到 Android 10 或更新版本的设备，在系统文件管理器里打开安装。同一签名的旧版本可直接覆盖安装，保留应用数据。首次安装会显示一篇带表格和流程图的示例。应用使用 Android System WebView 渲染界面，旧版 WebView 上的 Mermaid 预览需要更新 WebView 后使用。
 
 - 从顶部的「笔记」进入本机笔记库。可以离线新建、切换、按标题和正文搜索、重命名或删除笔记，编辑内容会自动保存。
 - 在编辑区输入即可实时预览标题、列表、任务、链接、表格和代码。选中文字后，可用编辑区上方的按钮添加格式。
@@ -36,4 +36,4 @@ flowchart LR
 
 界面冒烟测试使用 Node.js、Playwright 和 Chrome。安装 Playwright 后运行 `node tests/editor-smoke.cjs`，或用 `PLAYWRIGHT_MODULE` 指向已安装的 Playwright。测试截图保存在 `build/`。
 
-应用内置 Marked 15.0.12、DOMPurify 3.5.1、Mermaid 12.4.1 和 Noto Serif SC，许可证位于 `app/src/main/assets/vendor`。
+应用内置 Marked 15.0.12、DOMPurify 3.5.1、Mermaid 12.4.1 和 Noto Serif SC，许可证位于 `app/src/main/assets/vendor`。Marked 的浏览器构建以 Chrome 74 为兼容目标，其中负索引数组取值使用等价的切片写法。

@@ -3,6 +3,7 @@ package app.mojian.editor;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -11,15 +12,18 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
+import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.webkit.JavascriptInterface;
+import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.WebResourceError;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -43,6 +47,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
+    private static final String LOG_TAG = "MojianWebView";
     private static final String HOST = "appassets.androidplatform.net";
     private static final String ENTRY = "https://" + HOST + "/index.html";
     private static final int OPEN_DOCUMENT = 1;
@@ -97,7 +102,20 @@ public final class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setBlockNetworkLoads(true);
-        web.setWebChromeClient(new WebChromeClient());
+        PackageInfo provider = WebView.getCurrentWebViewPackage();
+        if (provider != null) {
+            Log.i(LOG_TAG, "Provider: " + provider.packageName + " " + provider.versionName);
+        }
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage message) {
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    String path = Uri.parse(message.sourceId() == null ? "" : message.sourceId()).getLastPathSegment();
+                    Log.w(LOG_TAG, "JavaScript error in " + path + ":" + message.lineNumber());
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -110,11 +128,20 @@ public final class MainActivity extends Activity {
             }
 
             @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) Log.w(LOG_TAG, "Page load error: " + error.getErrorCode());
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 if (!ENTRY.equals(url)) return;
                 pageReady = true;
                 for (String script : waitingScripts) view.evaluateJavascript(script, null);
                 waitingScripts.clear();
+                view.evaluateJavascript("typeof window.mojianBack === 'function'", ready -> {
+                    if ("true".equals(ready)) Log.i(LOG_TAG, "Editor controls initialized");
+                    else Log.w(LOG_TAG, "Editor startup did not initialize");
+                });
             }
         });
         web.addJavascriptInterface(new EditorBridge(), "MojianAndroid");
@@ -162,7 +189,9 @@ public final class MainActivity extends Activity {
                 if (type != null) {
                     try {
                         String encoding = "font/woff2".equals(type) ? null : "UTF-8";
-                        return new WebResourceResponse(type, encoding, getAssets().open(path.substring(1)));
+                        return new WebResourceResponse(type, encoding, 200, "OK",
+                                Collections.singletonMap("Cache-Control", "no-store"),
+                                getAssets().open(path.substring(1)));
                     } catch (IOException ignored) {
                         // Leave missing assets to the same response as disallowed paths.
                     }

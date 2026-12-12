@@ -53,6 +53,7 @@ async function main() {
     await page.mouse.down();
     await page.mouse.move(handleX + 170, handleY, {steps: 5});
     await page.mouse.up();
+    assert.equal(await page.getByRole("dialog", {name: "分栏布局"}).isVisible(), false);
     const resized = await page.locator(".editor").boundingBox();
     const savedWidth = await divider.getAttribute("aria-valuenow");
     assert.ok(resized.width > left.width + 100);
@@ -165,6 +166,74 @@ async function main() {
     await touch.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
     assert.ok((await narrow.locator(".editor").boundingBox()).height > top.height + 40);
 
+    const splitLayout = narrow.getByRole("dialog", {name: "分栏布局"});
+    assert.equal(await splitLayout.isVisible(), false);
+    const currentHandle = await mobileDivider.boundingBox();
+    const holdPoint = {x: currentHandle.x + currentHandle.width / 2, y: currentHandle.y + currentHandle.height / 2};
+    await touch.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [holdPoint]});
+    await splitLayout.waitFor();
+    await touch.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
+    await splitLayout.getByRole("button", {name: "对调编辑与预览"}).tap();
+    assert.ok((await narrow.locator(".preview").boundingBox()).y < (await narrow.locator(".editor").boundingBox()).y);
+    await splitLayout.getByText("左右", {exact: true}).tap();
+    assert.ok((await narrow.locator(".preview").boundingBox()).x < (await narrow.locator(".editor").boundingBox()).x);
+    await splitLayout.getByRole("button", {name: "关闭分栏布局"}).tap();
+
+    const reversedHandle = await mobileDivider.boundingBox();
+    const reversedStart = {x: reversedHandle.x + reversedHandle.width / 2, y: reversedHandle.y + reversedHandle.height / 2};
+    const reversedValue = Number(await mobileDivider.getAttribute("aria-valuenow"));
+    await touch.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [reversedStart]});
+    await touch.send("Input.dispatchTouchEvent", {type: "touchMove", touchPoints: [{...reversedStart, x: reversedStart.x + 50}]});
+    await touch.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
+    assert.ok(Number(await mobileDivider.getAttribute("aria-valuenow")) < reversedValue);
+    assert.equal(await splitLayout.isVisible(), false);
+    await narrow.reload();
+    assert.equal(await narrow.locator("#panes").getAttribute("data-split"), "side");
+    assert.notEqual(await narrow.locator("#panes").getAttribute("data-reversed"), null);
+    await narrow.locator("#source").tap();
+    assert.equal(await narrow.evaluate(() => document.activeElement.id), "source");
+    await narrow.locator("#source").fill("# 手机触摸测试");
+    await narrow.getByRole("heading", {name: "手机触摸测试"}).waitFor();
+    await narrow.getByRole("button", {name: "笔记", exact: true}).tap();
+    await narrow.getByRole("dialog", {name: "我的笔记"}).waitFor();
+    await narrow.getByRole("button", {name: "关闭笔记列表"}).tap();
+    await narrow.locator("#appearance").tap();
+    await narrow.getByRole("dialog", {name: "外观", exact: true}).waitFor();
+    await narrow.getByRole("button", {name: "关闭外观设置"}).tap();
+
+    await mobileDivider.focus();
+    await narrow.keyboard.press("Enter");
+    await splitLayout.getByText("上下", {exact: true}).click();
+    await narrow.setViewportSize({width: 720, height: 390});
+    assert.equal(await narrow.locator("#panes").getAttribute("data-split"), "stack");
+    await splitLayout.getByText("自动", {exact: true}).click();
+    assert.equal(await narrow.locator("#panes").getAttribute("data-split"), "side");
+    await splitLayout.getByRole("button", {name: "关闭分栏布局"}).click();
+    await narrow.setViewportSize({width: 390, height: 720});
+    assert.equal(await narrow.locator("#panes").getAttribute("data-split"), "stack");
+
+    const legacy = await browser.newPage();
+    await legacy.addInitScript(() => {
+      delete Array.prototype.at;
+      delete String.prototype.at;
+      delete window.structuredClone;
+    });
+    await setup(legacy);
+    await legacy.getByRole("heading", {name: "把想法写成一页"}).waitFor();
+    assert.equal(await legacy.locator("#render").getByRole("table").count(), 1);
+    await legacy.locator(".diagram-error summary").click();
+    assert.match(await legacy.locator(".diagram-error").textContent(), /当前 WebView 版本较旧/);
+    await legacy.getByRole("button", {name: "笔记", exact: true}).click();
+    await legacy.getByRole("button", {name: "新建", exact: true}).click();
+    await legacy.locator("#source").fill("# 兼容性测试");
+    await legacy.getByRole("heading", {name: "兼容性测试"}).waitFor();
+    await legacy.route("**/marked.umd.js", route => route.abort());
+    await legacy.reload();
+    await legacy.locator("#source").fill("渲染组件故障时也可编辑");
+    await legacy.locator("#render pre").getByText("渲染组件故障时也可编辑").waitFor();
+    await legacy.getByRole("button", {name: "笔记", exact: true}).click();
+    await legacy.getByRole("dialog", {name: "我的笔记"}).waitFor();
+
     const native = await browser.newPage();
     await native.addInitScript(() => {
       window.bridgeCalls = [];
@@ -257,7 +326,7 @@ async function main() {
     assert.equal(await notePanel.locator(".note-row").count(), 2);
     assert.equal(await notePanel.getByRole("button", {name: "打开 周末旅行"}).count(), 0);
 
-    console.log("通过：笔记库、旧版草稿迁移、触屏及鼠标拖动、分栏比例恢复、表格与 Mermaid、导入和导出。");
+    console.log("通过：笔记库、旧版草稿迁移、手机触摸与旋转、拖动和长按、分栏保存、WebView 兼容性、表格与 Mermaid、导入导出。");
   } finally {
     await browser.close();
   }

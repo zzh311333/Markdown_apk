@@ -42,7 +42,7 @@
       </div>
     </div>
 
-    <div class="panes" id="panes" data-view="split">
+    <div class="panes" id="panes" data-view="split" data-split="side">
       <section class="pane editor" id="editor-pane" aria-labelledby="editor-label">
         <header class="pane-bar">
           <h1 id="editor-label">编辑区</h1>
@@ -65,7 +65,7 @@
 
       <div id="divider" class="divider" role="separator" tabindex="0" aria-label="调整分栏大小"
            aria-orientation="vertical" aria-controls="editor-pane" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50"
-           title="按住拖动可调整分栏大小"></div>
+           aria-haspopup="dialog" aria-keyshortcuts="Enter Shift+F10" title="拖动调整大小，长按打开分栏布局"></div>
 
       <section class="pane preview" aria-labelledby="preview-label">
         <header class="pane-bar">
@@ -111,6 +111,24 @@
       <button class="note-primary" type="submit">保存名称</button>
       <p class="note-form-error" id="rename-error" role="status" hidden></p>
     </form>
+  </dialog>
+
+  <dialog id="split-dialog" aria-labelledby="split-title">
+    <header class="dialog-bar">
+      <h2 id="split-title">分栏布局</h2>
+      <form method="dialog"><button aria-label="关闭分栏布局" class="close">×</button></form>
+    </header>
+    <div class="settings">
+      <fieldset>
+        <legend>分栏方向</legend>
+        <div class="choices">
+          <label><input type="radio" name="splitLayout" value="auto"><span>自动</span></label>
+          <label><input type="radio" name="splitLayout" value="side"><span>左右</span></label>
+          <label><input type="radio" name="splitLayout" value="stack"><span>上下</span></label>
+        </div>
+      </fieldset>
+      <button type="button" id="swap-panes" class="layout-swap" aria-pressed="false">对调编辑与预览</button>
+    </div>
   </dialog>
 
   <dialog id="appearance-dialog" aria-labelledby="appearance-title">
@@ -175,7 +193,7 @@
       <form method="dialog"><button aria-label="关闭 Markdown 教程" class="close">×</button></form>
     </header>
     <div class="guide">
-      <p>把左栏的写法输入编辑区，右栏会显示排版。点击「插入示例」可以直接试用。</p>
+      <p>把示例输入编辑区，预览区会显示排版。点击「插入示例」可以直接试用。</p>
       <div class="guide-rows" id="guide-rows"></div>
     </div>
   </dialog>

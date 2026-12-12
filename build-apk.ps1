@@ -47,12 +47,16 @@ $apk = Join-Path $output "Mojian-$version.apk"
 $key = Join-Path $toolchain 'debug.keystore'
 
 & (Join-Path $sdkTools 'aapt2.exe') compile --dir (Join-Path $sourceRoot 'res') -o $compiled
-& (Join-Path $sdkTools 'aapt2.exe') link -I $platform --manifest $manifestPath -A (Join-Path $sourceRoot 'assets') -o $unsigned $compiled
+& (Join-Path $sdkTools 'aapt2.exe') link -I $platform --manifest $manifestPath -o $unsigned $compiled
 $javaFiles = @(Get-ChildItem (Join-Path $sourceRoot 'java') -Recurse -Filter '*.java' | ForEach-Object FullName)
 & (Join-Path $javaBin 'javac.exe') -encoding UTF-8 --release 8 -classpath $platform -d $classes @javaFiles
 $classFiles = @(Get-ChildItem $classes -Recurse -Filter '*.class' | ForEach-Object FullName)
 & (Join-Path $javaBin 'java.exe') -cp (Join-Path $sdkTools 'lib/d8.jar') com.android.tools.r8.D8 --min-api 29 --lib $platform --output $dex @classFiles
-& (Join-Path $javaBin 'jar.exe') --update --file $unsigned -C $dex classes.dex
+# The Windows aapt2 asset walker can write backslashes into nested ZIP entry names.
+$jar = Join-Path $javaBin 'jar.exe'
+& $jar --update --file $unsigned -C $sourceRoot assets -C $dex classes.dex
+$entries = & $jar --list --file $unsigned
+if ($entries -match '\\') { throw 'APK entries must use forward slashes.' }
 & (Join-Path $sdkTools 'zipalign.exe') -f 4 $unsigned $aligned
 if (!(Test-Path $key)) {
     & (Join-Path $javaBin 'keytool.exe') -genkeypair -keystore $key -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Mojian Local Build'

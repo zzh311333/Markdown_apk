@@ -196,14 +196,15 @@ function createNoteLibrary({onSelect, onCreate, onRename, onStatus, notify}) {
               // Retain the older copy if WebView denies its removal.
             }
           }
-          select(notes.get(readLocal(activeNoteKey).id) || byRecent()[0]);
-          open.disabled = false;
         } catch {
           if (db) db.close();
           db = null;
           onSelect(initialNote, false);
           onStatus("笔记库暂不可用，当前内容可导出", true);
+          return;
         }
+        open.disabled = false;
+        select(notes.get(readLocal(activeNoteKey).id) || byRecent()[0]);
       })();
     },
     create,

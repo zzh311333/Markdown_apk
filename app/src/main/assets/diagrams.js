@@ -6,6 +6,9 @@ let diagramId = 0;
 let recentDiagrams = new Map();
 
 function loadMermaid() {
+  if (typeof window.structuredClone !== "function") {
+    return Promise.reject(new Error("当前 WebView 版本较旧，更新 Android System WebView 后可预览 Mermaid 图表。"));
+  }
   if (!mermaidLoader) {
     mermaidLoader = new Promise((resolve, reject) => {
       const script = document.createElement("script");

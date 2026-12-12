@@ -5,6 +5,8 @@ const preview = document.querySelector("#render");
 const filename = document.querySelector("#filename");
 const panes = document.querySelector("#panes");
 const divider = document.querySelector("#divider");
+const splitDialog = document.querySelector("#split-dialog");
+const swapPanes = document.querySelector("#swap-panes");
 const narrowLayout = window.matchMedia("(max-width: 560px)");
 const saveStatus = document.querySelector("#save-status");
 const notice = document.querySelector("#notice");
@@ -21,7 +23,7 @@ const snippets = {
 const sample = [
   "# 把想法写成一页",
   "",
-  "在左侧写下 Markdown，右侧会实时排版。",
+  "在编辑区写下 Markdown，预览区会实时排版。",
   "用表格整理任务，用流程图梳理思路。",
   "",
   "## 本周计划",
@@ -47,12 +49,14 @@ const preferences = {
   size: Number.isInteger(savedAppearance.size) && savedAppearance.size >= 14 && savedAppearance.size <= 25
     ? savedAppearance.size : 18,
   view: validChoice(savedAppearance.view, ["edit", "split", "preview"], "split"),
+  splitLayout: validChoice(savedAppearance.splitLayout, ["auto", "side", "stack"], "auto"),
+  reversedSplit: savedAppearance.reversedSplit === true,
   splitWidth: validSplit(savedAppearance.splitWidth),
   splitHeight: validSplit(savedAppearance.splitHeight)
 };
 
-const parser = new marked.Marked({gfm: true});
-parser.use({
+const parser = window.marked && typeof window.marked.Marked === "function" ? new window.marked.Marked({gfm: true}) : null;
+if (parser) parser.use({
   renderer: {
     html(token) {
       const text = document.createElement("span");
@@ -153,7 +157,8 @@ function render() {
   const scrollTop = scrollArea.scrollTop;
   if (text.trim()) {
     try {
-      const fragment = DOMPurify.sanitize(parser.parse(text), sanitizeOptions);
+      if (!parser || !window.DOMPurify) throw new Error("Preview initialization failed");
+      const fragment = window.DOMPurify.sanitize(parser.parse(text), sanitizeOptions);
       for (const checkbox of fragment.querySelectorAll('li > input[type="checkbox"]')) {
         const item = checkbox.parentElement;
         item.classList.add("task-list-item");
@@ -176,7 +181,13 @@ function render() {
       preview.textContent = "";
       preview.append(fragment);
     } catch {
-      preview.textContent = "暂时无法渲染这段 Markdown。";
+      const hint = document.createElement("p");
+      const rawText = document.createElement("pre");
+      hint.className = "empty";
+      hint.textContent = "暂时无法预览这段 Markdown，仍可继续编辑。";
+      rawText.textContent = text;
+      preview.textContent = "";
+      preview.append(hint, rawText);
     }
   } else {
     const hint = document.createElement("p");
@@ -186,7 +197,7 @@ function render() {
     preview.append(hint);
   }
 
-  renderMermaidBlocks(preview);
+  if (typeof renderMermaidBlocks === "function") renderMermaidBlocks(preview);
   scrollArea.scrollTop = scrollTop;
   const count = Array.from(text.replace(/\s/g, "")).length.toLocaleString("zh-CN");
   const lines = text ? text.split("\n").length.toLocaleString("zh-CN") : "0";
@@ -216,12 +227,17 @@ function applyAppearance() {
   for (const input of document.querySelectorAll(".choices input")) {
     input.checked = preferences[input.name] === input.value;
   }
+  swapPanes.setAttribute("aria-pressed", String(preferences.reversedSplit));
   document.querySelector("#size").value = preferences.size;
   document.querySelector("#size-value").textContent = preferences.size + " px";
 
-  if (android) {
+  if (android && typeof android.setChrome === "function") {
     const background = getComputedStyle(root).getPropertyValue("--chrome").trim();
-    android.setChrome(background, true);
+    try {
+      android.setChrome(background, true);
+    } catch {
+      console.warn("Mojian: Android system bar styling is unavailable");
+    }
   }
   if (recolor) render();
 }
@@ -240,56 +256,98 @@ function validSplit(value) {
   return Number.isFinite(value) ? Math.min(75, Math.max(25, Math.round(value))) : 50;
 }
 
+function isStacked() {
+  return preferences.splitLayout === "stack" || (preferences.splitLayout === "auto" && narrowLayout.matches);
+}
+
 function showDivider() {
-  const stacked = narrowLayout.matches;
+  const stacked = isStacked();
   const value = stacked ? preferences.splitHeight : preferences.splitWidth;
-  panes.style.setProperty("--split", value + "%");
+  panes.dataset.split = stacked ? "stack" : "side";
+  panes.toggleAttribute("data-reversed", preferences.reversedSplit);
+  panes.style.setProperty("--split", (preferences.reversedSplit ? 100 - value : value) + "%");
   divider.setAttribute("aria-orientation", stacked ? "horizontal" : "vertical");
   divider.setAttribute("aria-valuenow", value);
   divider.setAttribute("aria-valuetext", "编辑区 " + value + "%");
 }
 
+function openSplitLayout() {
+  if (!splitDialog.open) splitDialog.showModal();
+}
+
+function stopSplitDrag() {
+  if (!splitDrag) return;
+  const drag = splitDrag;
+  splitDrag = null;
+  clearTimeout(drag.hold);
+  divider.removeAttribute("data-dragging");
+  if (drag.moving) saveAppearance();
+}
+
 divider.addEventListener("pointerdown", event => {
-  if (!event.isPrimary || event.button !== 0) return;
+  if (splitDrag || !event.isPrimary || event.button !== 0) return;
   event.preventDefault();
-  const stacked = narrowLayout.matches;
+  const stacked = isStacked();
   const bounds = panes.getBoundingClientRect();
   const key = stacked ? "splitHeight" : "splitWidth";
+  const pointerId = event.pointerId;
   splitDrag = {
-    id: event.pointerId, key, ratio: preferences[key],
-    from: stacked ? event.clientY : event.clientX,
+    id: pointerId, key, ratio: preferences[key],
+    x: event.clientX, y: event.clientY,
     length: stacked ? bounds.height : bounds.width,
-    stacked
+    stacked, moving: false,
+    hold: setTimeout(() => {
+      stopSplitDrag();
+      if (divider.hasPointerCapture(pointerId)) divider.releasePointerCapture(pointerId);
+      openSplitLayout();
+    }, 500)
   };
-  divider.setPointerCapture(event.pointerId);
-  divider.toggleAttribute("data-dragging", true);
+  divider.setPointerCapture(pointerId);
 });
 
 divider.addEventListener("pointermove", event => {
   if (!splitDrag || event.pointerId !== splitDrag.id) return;
-  const point = splitDrag.stacked ? event.clientY : event.clientX;
-  preferences[splitDrag.key] = validSplit(splitDrag.ratio + (point - splitDrag.from) * 100 / splitDrag.length);
+  const x = event.clientX - splitDrag.x;
+  const y = event.clientY - splitDrag.y;
+  if (!splitDrag.moving) {
+    if (Math.hypot(x, y) < 8) return;
+    clearTimeout(splitDrag.hold);
+    splitDrag.moving = true;
+    divider.setAttribute("data-dragging", "");
+  }
+  const distance = splitDrag.stacked ? y : x;
+  const delta = (preferences.reversedSplit ? -distance : distance) * 100 / splitDrag.length;
+  preferences[splitDrag.key] = validSplit(splitDrag.ratio + delta);
   showDivider();
 });
 
-divider.addEventListener("lostpointercapture", () => {
-  if (!splitDrag) return;
-  splitDrag = null;
-  divider.toggleAttribute("data-dragging", false);
-  saveAppearance();
+for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  divider.addEventListener(name, event => {
+    if (splitDrag && splitDrag.id === event.pointerId) stopSplitDrag();
+  });
+}
+
+divider.addEventListener("contextmenu", event => {
+  event.preventDefault();
+  if (event.button === 2) openSplitLayout();
 });
 
 divider.addEventListener("keydown", event => {
-  const stacked = narrowLayout.matches;
+  if (event.key === "Enter" || event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+    event.preventDefault();
+    openSplitLayout();
+    return;
+  }
+  const stacked = isStacked();
   const key = stacked ? "splitHeight" : "splitWidth";
   const back = stacked ? "ArrowUp" : "ArrowLeft";
   const forward = stacked ? "ArrowDown" : "ArrowRight";
-  const step = event.shiftKey ? 10 : 5;
+  const step = (event.shiftKey ? 10 : 5) * (preferences.reversedSplit ? -1 : 1);
   let value = preferences[key];
   if (event.key === back) value -= step;
   else if (event.key === forward) value += step;
-  else if (event.key === "Home") value = 25;
-  else if (event.key === "End") value = 75;
+  else if (event.key === "Home") value = preferences.reversedSplit ? 75 : 25;
+  else if (event.key === "End") value = preferences.reversedSplit ? 25 : 75;
   else return;
   event.preventDefault();
   preferences[key] = validSplit(value);
@@ -297,6 +355,7 @@ divider.addEventListener("keydown", event => {
   saveAppearance();
 });
 
+swapPanes.addEventListener("click", () => changeAppearance("reversedSplit", !preferences.reversedSplit));
 if (narrowLayout.addEventListener) narrowLayout.addEventListener("change", showDivider);
 else narrowLayout.addListener(showDivider);
 
