@@ -211,6 +211,7 @@ async function main() {
     assert.equal(await narrow.locator("#panes").getAttribute("data-split"), "side");
     await splitLayout.getByRole("button", {name: "关闭分栏布局"}).click();
     await narrow.setViewportSize({width: 390, height: 720});
+    await narrow.locator('#panes[data-split="stack"]').waitFor();
     assert.equal(await narrow.locator("#panes").getAttribute("data-split"), "stack");
 
     const legacy = await browser.newPage();
@@ -226,6 +227,7 @@ async function main() {
     assert.match(await legacy.locator(".diagram-error").textContent(), /当前 WebView 版本较旧/);
     await legacy.getByRole("button", {name: "笔记", exact: true}).click();
     await legacy.getByRole("button", {name: "新建", exact: true}).click();
+    await legacy.getByRole("dialog", {name: "我的笔记"}).waitFor({state: "hidden"});
     await legacy.locator("#source").fill("# 兼容性测试");
     await legacy.getByRole("heading", {name: "兼容性测试"}).waitFor();
     await legacy.route("**/marked.umd.js", route => route.abort());
@@ -281,11 +283,13 @@ async function main() {
     await library.getByRole("button", {name: "预览", exact: true}).click();
     await libraryButton.click();
     await library.getByRole("button", {name: "新建", exact: true}).click();
+    await library.getByRole("dialog", {name: "我的笔记"}).waitFor({state: "hidden"});
     await libraryEditor.fill("# 旅行计划\n\n预订车票和旅馆。");
     await noteName.fill("旅行计划");
     await library.locator("#save-status").getByText("已保存到本机").waitFor();
     await libraryButton.click();
     await library.getByRole("button", {name: "新建", exact: true}).click();
+    await library.getByRole("dialog", {name: "我的笔记"}).waitFor({state: "hidden"});
     await libraryEditor.fill("# 工作清单\n\n整理周会材料。");
     await noteName.fill("工作清单");
     await library.locator("#save-status").getByText("已保存到本机").waitFor();
@@ -328,7 +332,75 @@ async function main() {
     assert.equal(await notePanel.locator(".note-row").count(), 2);
     assert.equal(await notePanel.getByRole("button", {name: "打开 周末旅行"}).count(), 0);
 
-    console.log("通过：笔记库、旧版草稿迁移、手机触摸与旋转、拖动和长按、分栏保存、WebView 兼容性、表格与 Mermaid、导入导出。");
+    // 1. 列表回车自动续行与退出
+    await editor.fill("");
+    await editor.click();
+    await page.keyboard.type("1. 第一项");
+    await page.keyboard.press("Enter");
+    assert.equal(await editor.inputValue(), "1. 第一项\n2. ");
+    await page.keyboard.type("第二项");
+    await page.keyboard.press("Enter");
+    assert.equal(await editor.inputValue(), "1. 第一项\n2. 第二项\n3. ");
+    await page.keyboard.press("Enter");
+    assert.equal(await editor.inputValue(), "1. 第一项\n2. 第二项\n");
+
+    await editor.fill("- 无序");
+    await editor.evaluate(el => el.setSelectionRange(el.value.length, el.value.length));
+    await page.keyboard.press("Enter");
+    assert.equal(await editor.inputValue(), "- 无序\n- ");
+    await page.keyboard.press("Enter");
+    assert.equal(await editor.inputValue(), "- 无序\n");
+
+    await editor.fill("- [ ] 待办");
+    await editor.evaluate(el => el.setSelectionRange(el.value.length, el.value.length));
+    await page.keyboard.press("Enter");
+    assert.equal(await editor.inputValue(), "- [ ] 待办\n- [ ] ");
+
+    await editor.fill("- [] 简写任务");
+    await editor.evaluate(el => el.setSelectionRange(el.value.length, el.value.length));
+    await page.keyboard.press("Enter");
+    assert.equal(await editor.inputValue(), "- [] 简写任务\n- [ ] ");
+
+    await editor.fill("```js\n1. 代码注释");
+    await editor.evaluate(el => el.setSelectionRange(el.value.length, el.value.length));
+    await page.keyboard.press("Enter");
+    assert.equal(await editor.inputValue(), "```js\n1. 代码注释\n");
+
+    // 2. 目录导航与跳转（含折叠内标题）
+    const spacer = "\n\n" + Array.from({length: 25}, (_, i) => "段落 " + (i + 1)).join("\n\n") + "\n\n";
+    await editor.fill("# 第一章" + spacer + "## 第二章" + spacer + "<details>\n<summary>折叠章节</summary>\n\n### 第三章\n\n</details>\n\n## 第四章");
+    await preview.getByRole("heading", {name: "第四章"}).waitFor();
+    await page.getByRole("button", {name: "目录", exact: true}).click();
+    const tocDialog = page.getByRole("dialog", {name: "文档目录"});
+    await tocDialog.waitFor();
+    assert.equal(await tocDialog.locator(".toc-item").count(), 4);
+    await tocDialog.getByRole("button", {name: /第三章/}).click();
+    assert.equal(await tocDialog.isVisible(), false);
+    assert.equal(await preview.locator("details").evaluate(el => el.open), true);
+    const caretPos = await editor.evaluate(el => el.selectionStart);
+    assert.match((await editor.inputValue()).slice(caretPos), /^### 第三章/);
+
+    // 3. 详细教程（折叠块、复杂流程图与时序图）
+    await editor.fill("");
+    await page.getByRole("button", {name: "教程", exact: true}).click();
+    const helpDialog = page.getByRole("dialog", {name: "Markdown 教程"});
+    await helpDialog.getByRole("tab", {name: "详细教程"}).click();
+    await helpDialog.getByRole("button", {name: /插入折叠内容块/}).click();
+    await preview.locator("details > summary", {hasText: "点击展开详细说明"}).waitFor();
+    await editor.fill("");
+    await page.getByRole("button", {name: "教程", exact: true}).click();
+    await helpDialog.getByRole("button", {name: /插入复杂时序图/}).click();
+    const complexSeq = preview.getByRole("img", {name: "Mermaid 图表"});
+    await complexSeq.waitFor();
+    await complexSeq.evaluate(img => img.decode());
+    assert.match(decodeURIComponent((await complexSeq.getAttribute("src")).split(",")[1]), /交付终稿/);
+
+    // 手机端目录底栏弹窗检查
+    await narrow.getByRole("button", {name: "目录", exact: true}).tap();
+    await narrow.getByRole("dialog", {name: "文档目录"}).waitFor();
+    await narrow.getByRole("button", {name: "关闭文档目录"}).tap();
+
+    console.log("通过：笔记库、旧版草稿迁移、列表回车续行、目录跳转、折叠块与详细教程、手机触摸与旋转、拖动和长按、分栏保存、WebView 兼容性、表格与 Mermaid、导入导出。");
   } finally {
     await browser.close();
   }

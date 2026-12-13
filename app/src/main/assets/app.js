@@ -18,7 +18,8 @@ const appearanceKey = "mojian.appearance.v1";
 const snippets = {
   table: "| 项目 | 状态 |\n| --- | --- |\n| 写作 | 进行中 |",
   flowchart: "```mermaid\nflowchart LR\n  A[记录灵感] --> B[写下初稿] --> C[整理成文]\n```",
-  sequence: "```mermaid\nsequenceDiagram\n  作者->>编辑: 发送初稿\n  编辑-->>作者: 返回意见\n```"
+  sequence: "```mermaid\nsequenceDiagram\n  作者->>编辑: 发送初稿\n  编辑-->>作者: 返回意见\n```",
+  details: "<details>\n<summary>点击展开详情</summary>\n\n在这里写折叠内容，支持 **加粗**、列表或图表。\n\n</details>"
 };
 const sample = [
   "# 把想法写成一页",
@@ -55,23 +56,39 @@ const preferences = {
   splitHeight: validSplit(savedAppearance.splitHeight)
 };
 
+function escapeHtmlText(value) {
+  const text = document.createElement("span");
+  text.textContent = value;
+  return text.innerHTML;
+}
+
 const parser = window.marked && typeof window.marked.Marked === "function" ? new window.marked.Marked({gfm: true}) : null;
 if (parser) parser.use({
   renderer: {
     html(token) {
-      const text = document.createElement("span");
-      text.textContent = token.text;
-      return text.innerHTML;
+      let result = "";
+      let last = 0;
+      const tagPattern = /<(\/?)(details|summary)(\s+open)?\s*>/gi;
+      let match;
+      while ((match = tagPattern.exec(token.text)) !== null) {
+        result += escapeHtmlText(token.text.slice(last, match.index));
+        const close = match[1] === "/";
+        const name = match[2].toLowerCase();
+        const isOpen = !close && name === "details" && Boolean(match[3]);
+        result += "<" + (close ? "/" : "") + name + (isOpen ? " open" : "") + ">";
+        last = match.index + match[0].length;
+      }
+      return result + escapeHtmlText(token.text.slice(last));
     }
   }
 });
 const sanitizeOptions = {
   ALLOWED_TAGS: [
-    "a", "blockquote", "br", "code", "del", "em", "h1", "h2", "h3", "h4", "h5", "h6",
-    "hr", "img", "input", "li", "ol", "p", "pre", "strong", "table", "tbody", "td", "th",
+    "a", "blockquote", "br", "code", "del", "details", "em", "h1", "h2", "h3", "h4", "h5", "h6",
+    "hr", "img", "input", "li", "ol", "p", "pre", "strong", "summary", "table", "tbody", "td", "th",
     "thead", "tr", "ul"
   ],
-  ALLOWED_ATTR: ["align", "alt", "checked", "class", "disabled", "href", "src", "start", "title", "type"],
+  ALLOWED_ATTR: ["align", "alt", "checked", "class", "disabled", "href", "open", "src", "start", "title", "type"],
   ALLOW_DATA_ATTR: false,
   RETURN_DOM_FRAGMENT: true
 };
@@ -131,6 +148,7 @@ function showNote(note, editable = true) {
   source.scrollTop = 0;
   filename.value = note ? note.name : "";
   document.querySelector("#export-file").disabled = !note;
+  document.querySelector("#open-toc").disabled = !note;
   for (const button of document.querySelectorAll("#insert-block, [data-format]")) {
     button.disabled = !note || !editable;
   }
@@ -365,7 +383,10 @@ function trackKeyboard() {
   if (width !== tallest.width || height > tallest.height) tallest = {width, height};
   document.documentElement.toggleAttribute("data-keyboard", narrowLayout.matches && height < tallest.height - 150);
 }
-window.addEventListener("resize", trackKeyboard);
+window.addEventListener("resize", () => {
+  trackKeyboard();
+  showDivider();
+});
 trackKeyboard();
 
 function replaceSelection(start, end, text, selectionStart, selectionEnd) {
@@ -405,11 +426,50 @@ const examples = [
   ["引用", "> 这是一段引用。"],
   ["列表", "- 第一项\n- 第二项"],
   ["任务", "- [ ] 待办事项\n- [x] 已完成"],
+  ["折叠块", snippets.details],
   ["链接", "[Markdown 指南](https://commonmark.org/help/)"],
   ["代码", "```javascript\nconsole.log('你好');\n```"],
   ["表格", snippets.table],
   ["Mermaid 流程图", snippets.flowchart],
   ["Mermaid 时序图", snippets.sequence]
+];
+
+const detailedExamples = [
+  {
+    title: "折叠内容块（details / summary）",
+    summary: "用 <details> 和 <summary> 制作可收起/展开的内容。加上 open 属性可默认展开；在 </summary> 后空一行，内部即可正常写列表、表格和图表。",
+    snippet: "<details>\n<summary>点击展开详细说明</summary>\n\n这里支持完整 Markdown 排版：\n- 支持 **加粗**、*斜体* 与 `行内代码`\n- 支持任务清单与表格\n\n</details>\n\n<details open>\n<summary>默认展开的提示</summary>\n\n重要内容可以直接展开显示，点击标题仍可收起。\n\n</details>"
+  },
+  {
+    title: "复杂流程图（子图、判断分支与连线样式）",
+    summary: "使用 flowchart TD/LR 绘制流程图。([]) 为起止胶囊、{} 为判断菱形、[()] 为数据库；-. 文字 .-> 为虚线，==> 为粗线，subgraph 可把相关节点放进分组。",
+    snippet: "```mermaid\nflowchart TD\n  A([开始写作]) --> B{已有大纲?}\n  B -- 是 --> C[直接起草]\n  B -- 否 --> D[(灵感库)]\n  D -. 参考 .-> C\n  subgraph 精修阶段\n    direction LR\n    C --> E[事实核查] ==> F[排版发布]\n  end\n```"
+  },
+  {
+    title: "复杂时序图（循环、条件分支、激活与批注）",
+    summary: "autonumber 自动编号，participant ... as ... 设别名；+/- 控制生命线激活；loop 表示循环，alt/else 表示条件分支，Note 可在角色旁加批注。",
+    snippet: "```mermaid\nsequenceDiagram\n  autonumber\n  participant U as 作者\n  participant E as 编辑\n  participant S as 排版\n  U->>+E: 提交初稿\n  loop 审校轮次\n    E-->>U: 返回批注\n    U->>E: 提交修订版\n  end\n  alt 审核通过\n    E->>+S: 交付终稿\n    Note right of S: 自动生成目录与图表\n    S-->>-U: 发布成文\n  else 需大改\n    E-->>-U: 退回重写\n  end\n```"
+  },
+  {
+    title: "Mermaid 状态图（stateDiagram-v2）",
+    summary: "适合记录文档状态流转、任务生命周期或审批流程。[*] 表示起点或终点。",
+    snippet: "```mermaid\nstateDiagram-v2\n  [*] --> 草稿\n  草稿 --> 审校中: 提交\n  审校中 --> 草稿: 退回修改\n  审校中 --> 已发布: 通过\n  已发布 --> [*]\n```"
+  },
+  {
+    title: "Mermaid 甘特图与饼图（gantt / pie）",
+    summary: "用 gantt 规划写作或项目排期（支持 after 依赖），或用 pie showData 展示比例数据。",
+    snippet: "```mermaid\ngantt\n  title 写作排期\n  dateFormat YYYY-MM-DD\n  section 筹备\n  选题调研 :a1, 2026-12-01, 3d\n  列出大纲 :after a1, 2d\n  section 成文\n  撰写正文 :2026-12-06, 5d\n```"
+  },
+  {
+    title: "列表自动续行与多级嵌套",
+    summary: "在编辑区输入 1. 、- 或 - [ ] 后按回车，会自动续写下一项（编号自动递增）；在空白列表项再按一次回车即可退出列表。行首缩进 2 空格可嵌套子列表。",
+    snippet: "1. 第一阶段：规划\n   - [x] 确定主题\n   - [ ] 整理提纲\n     1. 引言\n     2. 正文\n2. 第二阶段：撰写"
+  },
+  {
+    title: "表格对齐与目录导航技巧",
+    summary: "分割行用 :--- 左对齐、:---: 居中、---: 右对齐。使用 # 到 ###### 写各级标题后，点击顶部「目录」即可查看大纲并快速跳转到对应章节。",
+    snippet: "| 栏目 | 进度 | 优先级 |\n| :--- | :---: | ---: |\n| 正文初稿 | 80% | 高 |\n| 配图核对 | 40% | 中 |"
+  }
 ];
 
 function insertSnippet(snippet) {
@@ -428,6 +488,21 @@ function insertSnippet(snippet) {
 }
 
 const help = document.querySelector("#help-dialog");
+const guideQuickTab = document.querySelector("#guide-tab-quick");
+const guideDetailTab = document.querySelector("#guide-tab-detail");
+const guideQuickPanel = document.querySelector("#guide-quick");
+const guideDetailPanel = document.querySelector("#guide-detail");
+
+function switchGuideTab(detail) {
+  guideQuickTab.setAttribute("aria-selected", String(!detail));
+  guideDetailTab.setAttribute("aria-selected", String(detail));
+  guideQuickPanel.hidden = detail;
+  guideDetailPanel.hidden = !detail;
+  document.querySelector(".guide").scrollTop = 0;
+}
+guideQuickTab.addEventListener("click", () => switchGuideTab(false));
+guideDetailTab.addEventListener("click", () => switchGuideTab(true));
+
 for (const [title, snippet] of examples) {
   const row = document.createElement("div");
   row.className = "guide-example";
@@ -445,6 +520,226 @@ for (const [title, snippet] of examples) {
   });
   row.append(label, code, button);
   document.querySelector("#guide-rows").append(row);
+}
+
+for (const item of detailedExamples) {
+  const card = document.createElement("article");
+  card.className = "guide-card";
+  const head = document.createElement("div");
+  head.className = "guide-card-head";
+  const heading = document.createElement("h3");
+  heading.textContent = item.title;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "guide-insert";
+  button.textContent = "插入示例";
+  button.setAttribute("aria-label", "插入" + item.title + "示例");
+  button.addEventListener("click", () => {
+    help.close();
+    insertSnippet(item.snippet);
+  });
+  head.append(heading, button);
+  const desc = document.createElement("p");
+  desc.textContent = item.summary;
+  const pre = document.createElement("pre");
+  pre.textContent = item.snippet;
+  card.append(head, desc, pre);
+  document.querySelector("#guide-sections").append(card);
+}
+
+const tocDialog = document.querySelector("#toc-dialog");
+const tocList = document.querySelector("#toc-list");
+let tocFlashTimer;
+
+function inFencedCode(value, limit) {
+  let fence = null;
+  for (const line of value.slice(0, limit).split("\n")) {
+    const match = line.match(/^[ \t]{0,3}(`{3,}|~{3,})/);
+    if (!match) continue;
+    if (!fence) fence = match[1][0];
+    else if (line.trim().startsWith(fence.repeat(3))) fence = null;
+  }
+  return Boolean(fence);
+}
+
+function continueList() {
+  const value = source.value;
+  const start = source.selectionStart;
+  const end = source.selectionEnd;
+  const lineStart = start === 0 ? 0 : value.lastIndexOf("\n", start - 1) + 1;
+  if (inFencedCode(value, lineStart)) return false;
+
+  const lineEndIndex = value.indexOf("\n", end);
+  const lineEnd = lineEndIndex === -1 ? value.length : lineEndIndex;
+  const before = value.slice(lineStart, start);
+  const after = value.slice(end, lineEnd);
+
+  let match = before.match(/^([ \t]*)([-*+])[ \t]+\[(?: |x|X)?\](?:[ \t]+(.*))?$/);
+  let nextPrefix = null;
+  let empty = false;
+  if (match) {
+    empty = (match[3] || "") === "" && after === "";
+    nextPrefix = match[1] + match[2] + " [ ] ";
+  } else if ((match = before.match(/^([ \t]*)(\d+)([.)])[ \t]+(.*)$/))) {
+    empty = match[4] === "" && after === "";
+    nextPrefix = match[1] + (Number(match[2]) + 1) + match[3] + " ";
+  } else if ((match = before.match(/^([ \t]*)([-*+])[ \t]+(.*)$/))) {
+    empty = match[3] === "" && after === "";
+    nextPrefix = match[1] + match[2] + " ";
+  }
+  if (!nextPrefix) return false;
+
+  if (empty) {
+    replaceSelection(lineStart, end, "", lineStart, lineStart);
+    return true;
+  }
+  const insertion = "\n" + nextPrefix;
+  const caret = start + insertion.length;
+  replaceSelection(start, end, insertion, caret, caret);
+  return true;
+}
+
+function continueListOnEnter(event) {
+  if (event.key !== "Enter" || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (source.disabled || source.readOnly) return;
+  if (continueList()) event.preventDefault();
+}
+
+function extractHeadings(text) {
+  if (!parser || !text.trim()) return [];
+  const tokens = parser.lexer(text);
+  const headings = [];
+  let cursor = 0;
+  function walk(list) {
+    for (const token of list) {
+      if (!token) continue;
+      if (token.type === "heading") {
+        const index = text.indexOf(token.raw, cursor);
+        const offset = index >= 0 ? index : cursor;
+        if (index >= 0) cursor = index + token.raw.length;
+        headings.push({depth: token.depth, text: token.text, offset});
+      } else if (token.tokens) {
+        walk(token.tokens);
+      } else if (token.items) {
+        for (const item of token.items) {
+          if (item.tokens) walk(item.tokens);
+        }
+      } else if (token.raw) {
+        const index = text.indexOf(token.raw, cursor);
+        if (index >= 0) cursor = index + token.raw.length;
+      }
+    }
+  }
+  walk(tokens);
+  return headings;
+}
+
+function scrollTextareaToOffset(textarea, offset) {
+  const style = getComputedStyle(textarea);
+  const mirror = document.createElement("div");
+  mirror.style.position = "absolute";
+  mirror.style.visibility = "hidden";
+  mirror.style.pointerEvents = "none";
+  mirror.style.top = "0";
+  mirror.style.left = "-9999px";
+  mirror.style.width = textarea.clientWidth + "px";
+  mirror.style.boxSizing = "border-box";
+  mirror.style.font = style.font;
+  mirror.style.letterSpacing = style.letterSpacing;
+  mirror.style.padding = style.padding;
+  mirror.style.whiteSpace = "pre-wrap";
+  mirror.style.overflowWrap = "break-word";
+  mirror.style.wordBreak = style.wordBreak;
+  mirror.textContent = textarea.value.slice(0, offset);
+  const marker = document.createElement("span");
+  marker.textContent = "\u200b";
+  mirror.append(marker);
+  document.body.append(mirror);
+  const targetTop = Math.max(0, marker.offsetTop - parseFloat(style.paddingTop));
+  mirror.remove();
+  textarea.scrollTo({top: targetTop, behavior: "smooth"});
+}
+
+function openToc() {
+  if (source.disabled) return;
+  clearTimeout(renderTimer);
+  render();
+  const headings = extractHeadings(source.value);
+  const rendered = [...preview.querySelectorAll("h1, h2, h3, h4, h5, h6")];
+  const entries = headings.length
+    ? headings.map((item, index) => ({
+      depth: item.depth,
+      title: rendered[index] ? rendered[index].textContent.trim() : item.text,
+      offset: item.offset,
+      element: rendered[index] || null
+    }))
+    : rendered.map(element => ({
+      depth: Number(element.tagName[1]) || 1,
+      title: element.textContent.trim(),
+      offset: null,
+      element
+    }));
+
+  tocList.textContent = "";
+  if (!entries.length) {
+    const empty = document.createElement("p");
+    empty.className = "toc-empty";
+    empty.textContent = "当前笔记还没有标题。使用 # 标题、## 二级标题 添加后，即可在这里快速跳转。";
+    tocList.append(empty);
+    tocDialog.showModal();
+    return;
+  }
+
+  let activeIndex = 0;
+  if (preferences.view === "edit") {
+    const caret = source.selectionStart;
+    for (let i = 0; i < entries.length; i++) {
+      if (entries[i].offset !== null && entries[i].offset <= caret) activeIndex = i;
+    }
+  } else {
+    const topEdge = preview.parentElement.getBoundingClientRect().top + 56;
+    for (let i = 0; i < entries.length; i++) {
+      if (entries[i].element && entries[i].element.getBoundingClientRect().top <= topEdge) activeIndex = i;
+    }
+  }
+
+  entries.forEach((entry, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "toc-item";
+    button.dataset.level = String(entry.depth);
+    if (index === activeIndex) button.setAttribute("aria-current", "true");
+    const badge = document.createElement("span");
+    badge.className = "toc-badge";
+    badge.textContent = "H" + entry.depth;
+    const label = document.createElement("span");
+    label.textContent = entry.title || "无标题";
+    button.append(badge, label);
+    button.addEventListener("click", () => {
+      tocDialog.close();
+      if (preferences.view !== "edit" && entry.element) {
+        let ancestor = entry.element.parentElement;
+        while (ancestor && ancestor !== preview) {
+          if (ancestor.tagName === "DETAILS") ancestor.open = true;
+          ancestor = ancestor.parentElement;
+        }
+        const scrollArea = preview.parentElement;
+        const delta = entry.element.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top;
+        scrollArea.scrollTo({top: Math.max(0, scrollArea.scrollTop + delta - 16), behavior: "smooth"});
+        for (const old of preview.querySelectorAll("[data-toc-active]")) old.removeAttribute("data-toc-active");
+        entry.element.setAttribute("data-toc-active", "");
+        clearTimeout(tocFlashTimer);
+        tocFlashTimer = setTimeout(() => entry.element.removeAttribute("data-toc-active"), 1200);
+      }
+      if (preferences.view !== "preview" && entry.offset !== null) {
+        scrollTextareaToOffset(source, entry.offset);
+        source.setSelectionRange(entry.offset, entry.offset);
+        if (preferences.view === "edit") source.focus();
+      }
+    });
+    tocList.append(button);
+  });
+  tocDialog.showModal();
 }
 
 function documentName(name) {
@@ -505,6 +800,7 @@ preview.addEventListener("click", event => {
   else window.open(url, "_blank", "noopener,noreferrer");
 });
 document.querySelector("#export-file").addEventListener("click", exportDocument);
+document.querySelector("#open-toc").addEventListener("click", openToc);
 document.querySelector("#appearance").addEventListener("click", () => document.querySelector("#appearance-dialog").showModal());
 document.querySelector("#help").addEventListener("click", () => help.showModal());
 const insertDialog = document.querySelector("#insert-dialog");
@@ -528,6 +824,13 @@ for (const input of document.querySelectorAll(".choices input")) {
 document.querySelector("#size").addEventListener("input", event => changeAppearance("size", event.target.valueAsNumber));
 if (systemDark.addEventListener) systemDark.addEventListener("change", applyAppearance);
 else systemDark.addListener(applyAppearance);
+source.addEventListener("keydown", continueListOnEnter);
+source.addEventListener("beforeinput", event => {
+  if ((event.inputType === "insertLineBreak" || event.inputType === "insertParagraph")
+      && !event.isComposing && !source.disabled && !source.readOnly && continueList()) {
+    event.preventDefault();
+  }
+});
 source.addEventListener("input", event => {
   saveCurrentNote();
   if (!event.isComposing) updatePreview();

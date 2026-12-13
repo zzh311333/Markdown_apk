@@ -24,6 +24,9 @@
         <input id="filename" aria-label="笔记名" maxlength="90" autocomplete="off" spellcheck="false" placeholder="无标题笔记" disabled>
       </div>
       <div class="topbar-actions">
+        <button type="button" id="open-toc" class="icon-btn" aria-label="目录" aria-haspopup="dialog" title="文档目录">
+          <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5h1.5M8.5 5.5H16M4 10h1.5M8.5 10H16M4 14.5h1.5M8.5 14.5H16"/></svg>
+        </button>
         <button type="button" id="help" class="icon-btn" aria-label="教程" title="Markdown 教程">
           <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M8.1 7.9a2 2 0 1 1 2.9 1.8c-.65.34-1 .76-1 1.45"/><circle cx="10" cy="14" r=".6" fill="currentColor" stroke="none"/></svg>
         </button>
@@ -243,7 +246,23 @@
         <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 4.25v11.5M14.5 4.25v11.5M5.5 8h9m-2-1.75L14.5 8l-2 1.75M14.5 12.25h-9m2-1.75-2 1.75 2 1.75"/></svg>
         <span>Mermaid 时序图</span>
       </button>
+      <button type="button" data-snippet="details">
+        <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.25" width="13" height="11.5" rx="2"/><path d="m7 8.5 3 3 3-3"/></svg>
+        <span>折叠内容块</span>
+      </button>
     </div>
+  </dialog>
+
+  <dialog id="toc-dialog" class="toc-dialog" aria-labelledby="toc-title">
+    <header class="dialog-bar">
+      <h2 id="toc-title">文档目录</h2>
+      <form method="dialog">
+        <button aria-label="关闭文档目录" class="close" autofocus>
+          <svg class="svg-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5"/></svg>
+        </button>
+      </form>
+    </header>
+    <nav id="toc-list" class="toc-list" aria-label="标题导航"></nav>
   </dialog>
 
   <dialog id="help-dialog" aria-labelledby="help-title">
@@ -255,9 +274,19 @@
         </button>
       </form>
     </header>
+    <div class="guide-tabs" role="tablist" aria-label="教程视图">
+      <button type="button" role="tab" id="guide-tab-quick" aria-selected="true" aria-controls="guide-quick">快速示例</button>
+      <button type="button" role="tab" id="guide-tab-detail" aria-selected="false" aria-controls="guide-detail">详细教程</button>
+    </div>
     <div class="guide">
-      <p>把示例输入编辑区，预览区会显示排版。点击「插入示例」可以直接试用。</p>
-      <div class="guide-rows" id="guide-rows"></div>
+      <section id="guide-quick" role="tabpanel" aria-labelledby="guide-tab-quick">
+        <p>把示例输入编辑区，预览区会显示排版。点击「插入示例」可以直接试用。</p>
+        <div class="guide-rows" id="guide-rows"></div>
+      </section>
+      <section id="guide-detail" role="tabpanel" aria-labelledby="guide-tab-detail" hidden>
+        <p>包含折叠块、复杂流程图与时序图、更多 Mermaid 图表、进阶排版以及编辑技巧。</p>
+        <div class="guide-sections" id="guide-sections"></div>
+      </section>
     </div>
   </dialog>
 
