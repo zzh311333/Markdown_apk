@@ -400,7 +400,48 @@ async function main() {
     await narrow.getByRole("dialog", {name: "文档目录"}).waitFor();
     await narrow.getByRole("button", {name: "关闭文档目录"}).tap();
 
-    console.log("通过：笔记库、旧版草稿迁移、列表回车续行、目录跳转、折叠块与详细教程、手机触摸与旋转、拖动和长按、分栏保存、WebView 兼容性、表格与 Mermaid、导入导出。");
+    await editor.fill([
+      "## 三、选型参考与启动策略",
+      "",
+      "- **选型口诀**",
+      "  - 求稳妥好上手 $\\rightarrow$ **选 1（治愈小店）**",
+      "  - 求萌宠流量 $\\rightarrow$ **选 3（流浪猫侦探）**",
+      "",
+      "$$",
+      "\\begin{aligned}",
+      "a &= \\frac{b}{c} \\\\",
+      "d &= \\sqrt{x_1}",
+      "\\end{aligned}",
+      "$$",
+      "",
+      "\\(x_1 + y_2\\) 和 \\[\\sum_{k=1}^{n} k\\]",
+      "",
+      "单价 $5，预算 $10。转义 \\$x\\$，行内代码 `$x$`。",
+      "",
+      "```text",
+      "$$\\rightarrow$$",
+      "```",
+      "",
+      "尚未写完 $x_1"
+    ].join("\n"));
+    await preview.getByRole("heading", {name: "三、选型参考与启动策略"}).waitFor();
+    const annotations = preview.locator('math annotation[encoding="application/x-tex"]');
+    assert.deepEqual(await annotations.allTextContents(), [
+      "\\rightarrow", "\\rightarrow", "\\begin{aligned}\na &= \\frac{b}{c} \\\\\nd &= \\sqrt{x_1}\n\\end{aligned}",
+      "x_1 + y_2", "\\sum_{k=1}^{n} k"
+    ]);
+    assert.equal(await preview.locator(".math-display .katex-display").count(), 2);
+    assert.equal(await preview.locator("li .math-inline math mo").first().textContent(), "→");
+    assert.equal(await preview.locator("li strong").last().textContent(), "选 3（流浪猫侦探）");
+    assert.equal(await preview.locator("math mfrac").count(), 1);
+    assert.match(await preview.locator("p").filter({hasText: "单价"}).textContent(), /单价 \$5，预算 \$10。转义 \$x\$/);
+    assert.equal(await preview.locator("p code").textContent(), "$x$");
+    assert.equal((await preview.locator("pre code").textContent()).trim(), "$$\\rightarrow$$");
+    assert.match(await preview.locator("p").filter({hasText: "尚未写完"}).textContent(), /\$x_1$/);
+    assert.equal(await page.evaluate(async () => (await document.fonts.load("16px KaTeX_Main", "→")).length), 1);
+    assert.deepEqual(errors, []);
+
+    console.log("通过：离线数学公式、美元符号与代码保留、笔记库、列表续写、目录与折叠、手机分栏、表格与 Mermaid、导入导出。");
   } finally {
     await browser.close();
   }

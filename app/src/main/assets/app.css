@@ -664,6 +664,7 @@ button:disabled:hover { background: transparent; }
   font-weight: 640;
 }
 .markdown img { border-radius: 8px; max-width: 100%; }
+.markdown .math-display { display: block; overflow-x: auto; }
 
 .diagram {
   background: var(--paper);

@@ -64,6 +64,7 @@ function escapeHtmlText(value) {
 
 const parser = window.marked && typeof window.marked.Marked === "function" ? new window.marked.Marked({gfm: true}) : null;
 if (parser) parser.use({
+  extensions: typeof mathExtensions === "undefined" ? [] : mathExtensions,
   renderer: {
     html(token) {
       let result = "";
@@ -85,7 +86,7 @@ if (parser) parser.use({
 const sanitizeOptions = {
   ALLOWED_TAGS: [
     "a", "blockquote", "br", "code", "del", "details", "em", "h1", "h2", "h3", "h4", "h5", "h6",
-    "hr", "img", "input", "li", "ol", "p", "pre", "strong", "summary", "table", "tbody", "td", "th",
+    "hr", "img", "input", "li", "ol", "p", "pre", "span", "strong", "summary", "table", "tbody", "td", "th",
     "thead", "tr", "ul"
   ],
   ALLOWED_ATTR: ["align", "alt", "checked", "class", "disabled", "href", "open", "src", "start", "title", "type"],
@@ -177,6 +178,7 @@ function render() {
     try {
       if (!parser || !window.DOMPurify) throw new Error("Preview initialization failed");
       const fragment = window.DOMPurify.sanitize(parser.parse(text), sanitizeOptions);
+      if (typeof renderMath === "function") renderMath(fragment);
       for (const checkbox of fragment.querySelectorAll('li > input[type="checkbox"]')) {
         const item = checkbox.parentElement;
         item.classList.add("task-list-item");
@@ -427,6 +429,7 @@ const examples = [
   ["列表", "- 第一项\n- 第二项"],
   ["任务", "- [ ] 待办事项\n- [x] 已完成"],
   ["折叠块", snippets.details],
+  ["数学公式", "$\\rightarrow$\n\n$$\n\\frac{a}{b}\n$$"],
   ["链接", "[Markdown 指南](https://commonmark.org/help/)"],
   ["代码", "```javascript\nconsole.log('你好');\n```"],
   ["表格", snippets.table],

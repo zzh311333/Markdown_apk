@@ -177,14 +177,20 @@ public final class MainActivity extends Activity {
                 String type = null;
                 switch (path) {
                     case "/index.html": type = "text/html"; break;
-                    case "/app.css": type = "text/css"; break;
+                    case "/app.css":
+                    case "/vendor/katex/katex.min.css": type = "text/css"; break;
                     case "/app.js":
+                    case "/math.js":
                     case "/diagrams.js":
                     case "/notes.js":
+                    case "/vendor/katex/katex.min.js":
                     case "/vendor/mermaid.min.js":
                     case "/vendor/marked.umd.js":
                     case "/vendor/purify.min.js": type = "application/javascript"; break;
                     case "/vendor/serif.woff2": type = "font/woff2"; break;
+                    default:
+                        if (path.matches("/vendor/katex/fonts/KaTeX_[A-Za-z0-9-]+\\.woff2")) type = "font/woff2";
+                        break;
                 }
                 if (type != null) {
                     try {
